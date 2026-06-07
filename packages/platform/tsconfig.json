@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "types": ["chrome"],
+    "paths": {
+      "@snappdong/core-domain": ["../core-domain/src/index.ts"],
+      "@snappdong/core-application": ["../core-application/src/index.ts"],
+      "@snappdong/providers": ["../providers/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts"],
+  "references": [{ "path": "../core-application" }, { "path": "../providers" }]
+}

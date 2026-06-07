@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "lib": ["ES2022"],
+    "types": [],
+    "paths": {
+      "@snappdong/core-domain": ["../core-domain/src/index.ts"],
+      "@snappdong/providers": ["../providers/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts"],
+  "references": [{ "path": "../core-domain" }, { "path": "../providers" }]
+}
