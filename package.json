@@ -1,0 +1,26 @@
+{
+  "name": "snappdong",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Privacy-first Chrome extension that computes the true final payable amount per item on snappfood.ir and splits invoices between people. Local-only, no backend.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace @snappdong/extension",
+    "dev": "npm run dev --workspace @snappdong/extension",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -b && npm run typecheck --workspace @snappdong/extension"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

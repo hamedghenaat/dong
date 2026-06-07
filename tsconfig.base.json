@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": false,
+    "skipLibCheck": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "composite": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@snappdong/core-domain": ["./packages/core-domain/src/index.ts"],
+      "@snappdong/core-application": ["./packages/core-application/src/index.ts"],
+      "@snappdong/providers": ["./packages/providers/src/index.ts"],
+      "@snappdong/platform": ["./packages/platform/src/index.ts"],
+      "@snappdong/ui": ["./packages/ui/src/index.ts"]
+    }
+  }
+}
