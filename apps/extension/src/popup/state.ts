@@ -1,0 +1,310 @@
+/**
+ * Popup state machine (Zustand). One explicit `status` drives which screen
+ * renders — no scattered booleans. Split state (people, per-line shares, shared
+ * mode) is kept here and the pure `computeSplit` engine is re-run on every edit.
+ */
+
+import { create } from "zustand";
+import {
+  loadInvoice,
+  loadReorders,
+  computeSplit,
+  LocalDataService,
+  type LoadInvoiceDeps,
+  type ComputedInvoice,
+  type InvoiceSnapshot,
+  type ReorderEntry,
+  type Person,
+  type LineSplit,
+  type SharedAllocationMode,
+  type SplitResult,
+} from "@snappdong/core-application";
+import { resolveProviderByUrl, type InvoiceSource } from "@snappdong/providers";
+import {
+  ChromeRequestExecutor,
+  ChromeSessionContextProvider,
+  ChromeCapturedPayloadProvider,
+  ChromePageLocalStorageReader,
+  ChromeKeyValueStore,
+  getActiveTabUrl,
+  hasHostPermission,
+  requestHostPermission,
+} from "@snappdong/platform";
+
+export type PopupStatus =
+  | "init"
+  | "unsupported-site"
+  | "permission-required"
+  | "not-authenticated"
+  | "loading"
+  | "snapshot-ready"
+  | "no-active-order"
+  | "reorder-list"
+  | "split-editing"
+  | "error";
+
+const deps: LoadInvoiceDeps = {
+  resolveProvider: resolveProviderByUrl,
+  session: new ChromeSessionContextProvider(),
+  executor: new ChromeRequestExecutor(),
+  payloads: new ChromeCapturedPayloadProvider(),
+  localStorage: new ChromePageLocalStorageReader(),
+};
+
+const localData = new LocalDataService(new ChromeKeyValueStore());
+
+interface PopupState {
+  status: PopupStatus;
+  url?: string;
+  source?: InvoiceSource;
+  snapshot?: InvoiceSnapshot;
+  computed?: ComputedInvoice;
+  errorMessage?: string;
+
+  people: Person[];
+  lineSplits: LineSplit[];
+  sharedMode: SharedAllocationMode;
+  splitResult?: SplitResult;
+
+  reorders: ReorderEntry[];
+  reorderPage: number;
+  reorderHasMore: boolean;
+  reorderLoadingMore: boolean;
+
+  init: () => Promise<void>;
+  grantPermission: () => Promise<void>;
+  reload: () => Promise<void>;
+  showReorders: () => Promise<void>;
+  loadMoreReorders: () => Promise<void>;
+  selectReorder: (index: number) => Promise<void>;
+  backFromReorders: () => void;
+  startSplit: () => void;
+  backToSummary: () => void;
+  addPerson: (name: string) => void;
+  removePerson: (id: string) => void;
+  setShare: (lineId: string, personId: string, qty: number) => void;
+  setSharedMode: (mode: SharedAllocationMode) => void;
+}
+
+function recompute(state: Pick<PopupState, "computed" | "people" | "lineSplits" | "sharedMode">): SplitResult | undefined {
+  if (!state.computed) return undefined;
+  return computeSplit({
+    computed: state.computed,
+    people: state.people,
+    lineSplits: state.lineSplits,
+    sharedMode: state.sharedMode,
+  });
+}
+
+export const usePopupStore = create<PopupState>((set, get) => ({
+  status: "init",
+  people: [],
+  lineSplits: [],
+  sharedMode: "equal",
+  reorders: [],
+  reorderPage: 0,
+  reorderHasMore: false,
+  reorderLoadingMore: false,
+
+  async init() {
+    const url = await getActiveTabUrl();
+    set({ url });
+    if (!url || !resolveProviderByUrl(url)) {
+      set({ status: "unsupported-site" });
+      return;
+    }
+    if (!(await hasHostPermission())) {
+      set({ status: "permission-required" });
+      return;
+    }
+    await get().reload();
+  },
+
+  async grantPermission() {
+    const granted = await requestHostPermission();
+    if (!granted) {
+      set({ status: "permission-required" });
+      return;
+    }
+    // Reload the tab so the content scripts inject at document_start under the
+    // newly granted permission and can capture the session.
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id) {
+      await reloadTab(tab.id);
+    }
+    await get().reload();
+  },
+
+  async reload() {
+    const { url } = get();
+    if (!url) return;
+    set({ status: "loading", errorMessage: undefined });
+    const result = await loadInvoice(deps, url);
+    switch (result.status) {
+      case "snapshot-ready": {
+        const prefs = await localData.getPreferences();
+        const people = await localData.getPeople();
+        const base = {
+          status: "snapshot-ready" as const,
+          source: result.source,
+          snapshot: result.snapshot,
+          computed: result.computed,
+          people,
+          lineSplits: [],
+          sharedMode: prefs.sharedMode,
+        };
+        set({ ...base, splitResult: recompute(base) });
+        break;
+      }
+      case "unsupported-site":
+        set({ status: "unsupported-site" });
+        break;
+      case "not-authenticated":
+        set({ status: "not-authenticated" });
+        break;
+      case "no-active-order":
+        set({ status: "no-active-order" });
+        break;
+      case "error":
+        set({ status: "error", errorMessage: result.message });
+        break;
+    }
+  },
+
+  async showReorders() {
+    const { url } = get();
+    if (!url) return;
+    set({ status: "loading", errorMessage: undefined });
+    const result = await loadReorders(deps, url, 0);
+    switch (result.status) {
+      case "ready":
+        set({
+          status: "reorder-list",
+          reorders: result.orders,
+          reorderPage: result.page,
+          reorderHasMore: result.hasMore,
+          reorderLoadingMore: false,
+        });
+        break;
+      case "empty":
+        set({ status: "no-active-order", reorders: [], reorderHasMore: false });
+        break;
+      case "not-authenticated":
+        set({ status: "not-authenticated" });
+        break;
+      case "unsupported-site":
+        set({ status: "unsupported-site" });
+        break;
+      case "error":
+        set({ status: "error", errorMessage: result.message });
+        break;
+    }
+  },
+
+  async loadMoreReorders() {
+    const { url, reorderHasMore, reorderLoadingMore, reorderPage, reorders, status } = get();
+    if (!url || !reorderHasMore || reorderLoadingMore || status !== "reorder-list") return;
+    set({ reorderLoadingMore: true });
+    const result = await loadReorders(deps, url, reorderPage + 1);
+    if (result.status === "ready") {
+      set({
+        reorders: [...reorders, ...result.orders],
+        reorderPage: result.page,
+        reorderHasMore: result.hasMore,
+        reorderLoadingMore: false,
+      });
+    } else {
+      // On any non-ready outcome, stop trying to page further but keep what we have.
+      set({ reorderHasMore: false, reorderLoadingMore: false });
+    }
+  },
+
+  async selectReorder(index) {
+    const entry = get().reorders[index];
+    if (!entry) return;
+    const prefs = await localData.getPreferences();
+    const people = await localData.getPeople();
+    const base = {
+      status: "snapshot-ready" as const,
+      source: "reorder" as const,
+      snapshot: entry.snapshot,
+      computed: entry.computed,
+      people,
+      lineSplits: [],
+      sharedMode: prefs.sharedMode,
+    };
+    set({ ...base, splitResult: recompute(base) });
+  },
+
+  backFromReorders() {
+    // Return to the active-basket summary if we have one; otherwise the empty state.
+    set({ status: get().computed ? "snapshot-ready" : "no-active-order" });
+  },
+
+  startSplit() {
+    if (get().computed) set({ status: "split-editing" });
+  },
+
+  backToSummary() {
+    if (get().computed) set({ status: "snapshot-ready" });
+  },
+
+  addPerson(name) {
+    const people = [...get().people, { id: crypto.randomUUID(), name }];
+    localData.savePeople(people).catch(() => undefined);
+    set((s) => ({ people, splitResult: recompute({ ...s, people }) }));
+  },
+
+  removePerson(id) {
+    const people = get().people.filter((p) => p.id !== id);
+    const lineSplits = get()
+      .lineSplits.map((ls) => ({ ...ls, shares: ls.shares.filter((sh) => sh.personId !== id) }))
+      .filter((ls) => ls.shares.length > 0);
+    localData.savePeople(people).catch(() => undefined);
+    set((s) => ({ people, lineSplits, splitResult: recompute({ ...s, people, lineSplits }) }));
+  },
+
+  setShare(lineId, personId, qty) {
+    const lineSplits = upsertShare(get().lineSplits, lineId, personId, qty);
+    set((s) => ({ lineSplits, splitResult: recompute({ ...s, lineSplits }) }));
+  },
+
+  setSharedMode(mode) {
+    set((s) => ({ sharedMode: mode, splitResult: recompute({ ...s, sharedMode: mode }) }));
+  },
+}));
+
+function upsertShare(lineSplits: LineSplit[], lineId: string, personId: string, qty: number): LineSplit[] {
+  const next = lineSplits.map((ls) => ({ ...ls, shares: [...ls.shares] }));
+  let line = next.find((ls) => ls.lineId === lineId);
+  if (!line) {
+    line = { lineId, shares: [] };
+    next.push(line);
+  }
+  const share = line.shares.find((sh) => sh.personId === personId);
+  if (qty <= 0) {
+    line.shares = line.shares.filter((sh) => sh.personId !== personId);
+  } else if (share) {
+    share.qty = qty;
+  } else {
+    line.shares.push({ personId, qty });
+  }
+  return next.filter((ls) => ls.shares.length > 0);
+}
+
+function reloadTab(tabId: number): Promise<void> {
+  return new Promise((resolve) => {
+    const listener = (updatedTabId: number, info: chrome.tabs.TabChangeInfo) => {
+      if (updatedTabId === tabId && info.status === "complete") {
+        chrome.tabs.onUpdated.removeListener(listener);
+        // Give the PWA a moment to fire its first API call so the token is captured.
+        setTimeout(resolve, 800);
+      }
+    };
+    chrome.tabs.onUpdated.addListener(listener);
+    chrome.tabs.reload(tabId).catch(() => {
+      chrome.tabs.onUpdated.removeListener(listener);
+      resolve();
+    });
+  });
+}
