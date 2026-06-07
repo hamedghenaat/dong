@@ -1,0 +1,152 @@
+/**
+ * Sanitized SnappFood payload fixtures used by the adapter tests. All values are
+ * placeholders; no real tokens, names, or personal data.
+ *
+ * Note: the reorder sample's `products` array is intentionally partial, so it does
+ * NOT reconcile to `totalPrice`. Reconciliation is proven separately in
+ * core-domain's billing tests with a complete synthetic order.
+ */
+
+export const basketSample = {
+  status: true,
+  data: {
+    basket: {
+      id: "user-1000000066442",
+      isBasketValid: true,
+      isSpecial: true,
+      prices: [
+        { alias: "TOTAL_PRICE", value: 774000 },
+        { alias: "VAT_PRICE", value: 0 },
+        { alias: "DELIVERY_PRICE", value: 0, deliveryPriceBeforeProDiscount: 21300, proDeliveryDiscount: 21300 },
+        {
+          alias: "TOTAL_DISCOUNT_PRICE",
+          value: 131800,
+          details: [
+            { alias: "TOTAL_PRODUCT_DISCOUNT", value: 98000 },
+            { alias: "COUPON_DISCOUNT", value: 33800 },
+            { alias: "PRO_DISCOUNT", value: 33800 },
+          ],
+        },
+      ],
+      total: 642200,
+      coupon_list: [
+        {
+          id: 3372716,
+          is_auto_selected: true,
+          is_selected: true,
+          reward_packet: { basketDiscount: { type: "percent", value: 5, maxDiscount: 1000000 } },
+        },
+      ],
+      products: [
+        { id: 29422913, count: 1, price: 250000, dealProjectCode: null },
+        { id: 7083695, count: 1, price: 490000, dealProjectCode: "0jggoq", isSpecial: true },
+      ],
+      vendor: { id: 66442, name: "<VENDOR_NAME>" },
+      ruleInput: "superType:RESTAURANT|productTotalPrice:774000",
+    },
+  },
+} as const;
+
+// Real "rich" basket response (PUT /mobile/v2/basket/<id>): products carry
+// title, per-line VAT and toppings. Reconciles: TOTAL_PRICE 1511500
+// + VAT 143592 − discount 75575 + delivery 0 = total 1579517.
+export const basketRichSample = {
+  status: true,
+  data: {
+    basket: {
+      id: "user-10000000443818",
+      isBasketValid: true,
+      isSpecial: false,
+      prices: [
+        { alias: "TOTAL_PRICE", value: 1511500 },
+        { alias: "VAT_PRICE", value: 143592 },
+        { alias: "DELIVERY_PRICE", value: 0, tag: "delivery" },
+        {
+          alias: "TOTAL_DISCOUNT_PRICE",
+          value: 75575,
+          details: [
+            { alias: "COUPON_DISCOUNT", value: 75575 },
+            { alias: "PRO_DISCOUNT", value: 75575 },
+          ],
+        },
+      ],
+      total: 1579517,
+      coupon_list: [
+        {
+          id: 3768942,
+          is_auto_selected: true,
+          is_selected: true,
+          reward_packet: { basketDiscount: { type: "percent", value: 5, cashBack: false, maxDiscount: 1000000 } },
+        },
+      ],
+      products: [
+        {
+          id: 31425111,
+          isSpecial: false,
+          count: 1,
+          title: "Sample Item A",
+          price: 1500000,
+          containerPrice: 0,
+          discount: 0,
+          vat: 10,
+          toppings: [{ id: 31425765, title: " نان", count: 1, price: 11500 }],
+          dealProjectCode: null,
+        },
+      ],
+      vendor: { id: 443818, name: "Sample Vendor" },
+      ruleInput: "superType:RESTAURANT|productTotalPrice:1511500",
+    },
+  },
+} as const;
+
+export const reorderSample = {
+  status: true,
+  data: {
+    count: 630,
+    orders: [
+      {
+        orderId: 900000002,
+        orderCode: "ordcode1",
+        vendorTitle: "<VENDOR_NAME>",
+        totalPrice: 11938980,
+        vatAmount: 1085280,
+        subTotalDiscount: 0,
+        couponDiscountAmount: 571200,
+        sumAllDiscount: 571200,
+        deliveryFee: 900,
+        grossDeliveryFee: 45900,
+        serviceFee: 0,
+        products: [
+          {
+            id: 4212413,
+            orderProductId: 1885131424,
+            rootOrderProductId: null,
+            count: 18,
+            title: "<PRODUCT_TITLE>",
+            price: 550000,
+            discount: 0,
+            containerPrice: 0,
+            vat: 10,
+            usedToppings: [
+              { id: 6586076, rootOrderProductId: "1885131424", count: 18, title: "<TOPPING_TITLE>", price: 10000, discount: 0, vat: 10 },
+            ],
+          },
+          { id: 23012496, rootOrderProductId: "1885131424", count: 18, title: "<TOPPING_TITLE>", price: 15000, discount: 0, vat: 10 },
+        ],
+      },
+    ],
+  },
+} as const;
+
+// Mirrors the real `userPendingOrders` response when the user has no active
+// order: `data.orders` is empty, with extra fields the schema must tolerate via
+// passthrough (vendorTitle, pub_sub_token, show_butler_fab).
+export const pendingEmptySample = {
+  status: true,
+  data: {
+    orders: [],
+    last_not_reviewed_order: { orderCode: "ordcode1", vendorTitle: "Sample Vendor B", orderId: 900000002 },
+    pub_sub_token: "redacted.pub.sub",
+    show_butler_fab: true,
+  },
+} as const;

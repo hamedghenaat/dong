@@ -1,0 +1,181 @@
+/**
+ * Zod schemas for the SnappFood payloads we read. They validate only the fields
+ * the adapter consumes and tolerate unknown/extra fields via `.passthrough()`,
+ * so SnappFood adding fields never breaks parsing. Redacted sample values
+ * (e.g. "<VENDOR_NAME>") remain valid strings.
+ */
+
+import { z } from "zod";
+
+/**
+ * Optional number that SnappFood may also send as `null` (e.g. couponDiscountAmount
+ * on an order with no coupon). Normalized to `undefined` so the adapter's
+ * `?? 0` and `!== undefined` checks behave correctly.
+ */
+const optNum = z
+  .number()
+  .nullable()
+  .optional()
+  .transform((v) => v ?? undefined);
+
+const priceEntry = z
+  .object({
+    alias: z.string(),
+    value: z.number(),
+    details: z
+      .array(z.object({ alias: z.string(), value: z.number() }).passthrough())
+      .optional(),
+  })
+  .passthrough();
+
+const basketTopping = z
+  .object({
+    id: z.number(),
+    title: z.string().optional(),
+    count: z.number(),
+    price: z.number(),
+    discount: optNum,
+    vat: optNum,
+  })
+  .passthrough();
+
+const basketProduct = z
+  .object({
+    id: z.number(),
+    count: z.number(),
+    price: z.number(),
+    title: z.string().optional(),
+    discount: optNum,
+    vat: optNum,
+    containerPrice: optNum,
+    dealProjectCode: z.string().nullable().optional(),
+    isSpecial: z.boolean().optional(),
+    toppings: z.array(basketTopping).optional(),
+  })
+  .passthrough();
+
+const couponEntry = z
+  .object({
+    id: z.number().optional(),
+    is_selected: z.boolean().optional(),
+    is_auto_selected: z.boolean().optional(),
+    reward_packet: z
+      .object({
+        basketDiscount: z
+          .object({
+            type: z.string().optional(),
+            value: z.number().optional(),
+            maxDiscount: z.number().optional(),
+          })
+          .passthrough()
+          .optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+export const basketResponseSchema = z
+  .object({
+    status: z.boolean().optional(),
+    data: z
+      .object({
+        basket: z
+          .object({
+            id: z.string().optional(),
+            isBasketValid: z.boolean().optional(),
+            isSpecial: z.boolean().optional(),
+            prices: z.array(priceEntry).optional(),
+            total: z.number().optional(),
+            coupon_list: z.array(couponEntry).optional(),
+            products: z.array(basketProduct).optional(),
+            vendor: z
+              .object({ id: z.union([z.number(), z.string()]), name: z.string() })
+              .passthrough()
+              .optional(),
+          })
+          .passthrough(),
+      })
+      .passthrough(),
+  })
+  .passthrough();
+
+export type BasketResponse = z.infer<typeof basketResponseSchema>;
+
+const reorderTopping = z
+  .object({
+    id: z.number(),
+    count: z.number(),
+    title: z.string().optional(),
+    price: z.number(),
+    discount: optNum,
+    vat: optNum,
+  })
+  .passthrough();
+
+const reorderProduct = z
+  .object({
+    id: z.number(),
+    orderProductId: z.number().optional(),
+    rootOrderProductId: z.union([z.string(), z.number()]).nullable().optional(),
+    count: z.number(),
+    title: z.string().optional(),
+    price: z.number(),
+    discount: optNum,
+    containerPrice: optNum,
+    vat: optNum,
+    usedToppings: z.array(reorderTopping).optional(),
+  })
+  .passthrough();
+
+const reorderOrder = z
+  .object({
+    orderId: z.number().optional(),
+    orderCode: z.string().optional(),
+    vendorTitle: z.string().optional(),
+    totalPrice: z.number(),
+    vatAmount: optNum,
+    subTotalDiscount: optNum,
+    couponDiscountAmount: optNum,
+    sumAllDiscount: optNum,
+    deliveryFee: optNum,
+    serviceFee: optNum,
+    grossDeliveryFee: optNum,
+    products: z.array(reorderProduct).optional(),
+  })
+  .passthrough();
+
+export const reorderResponseSchema = z
+  .object({
+    status: z.boolean().optional(),
+    data: z
+      .object({
+        count: z.number().optional(),
+        orders: z.array(reorderOrder).optional(),
+      })
+      .passthrough(),
+  })
+  .passthrough();
+
+export type ReorderResponse = z.infer<typeof reorderResponseSchema>;
+export type ReorderOrder = z.infer<typeof reorderOrder>;
+
+export const pendingOrdersResponseSchema = z
+  .object({
+    status: z.boolean().optional(),
+    data: z
+      .object({
+        // When the user has an active pending order, entries mirror the reorder
+        // order shape; in the sample this is empty.
+        orders: z.array(reorderOrder).optional(),
+        last_not_reviewed_order: z
+          .object({ orderCode: z.string().optional(), orderId: z.number().optional() })
+          .passthrough()
+          .nullable()
+          .optional(),
+      })
+      .passthrough(),
+  })
+  .passthrough();
+
+export type PendingOrdersResponse = z.infer<typeof pendingOrdersResponseSchema>;

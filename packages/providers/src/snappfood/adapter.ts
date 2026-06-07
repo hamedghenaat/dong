@@ -1,0 +1,310 @@
+/**
+ * SnappFood adapter: raw payload -> normalized `InvoiceSnapshot`.
+ *
+ * Two shapes, two strategies:
+ *  - Basket (thin): per-line data is only id/count/price (toppings NOT itemized),
+ *    so we distribute the reported TOTAL_PRICE across lines by listed price and
+ *    mark the lines `approximate`. Discounts/coupon/VAT come from the aggregate
+ *    `prices[]` entries.
+ *  - Reorder / pending (rich): per-line title, vat%, discount and toppings are
+ *    present, so lines carry real per-line values; aggregates (vatAmount,
+ *    couponDiscountAmount, deliveryFee) drive shared charges and reconciliation.
+ *
+ * Raw provider data never leaks past this module.
+ */
+
+import { allocate, type InvoiceSnapshot, type InvoiceLine, type CouponInfo, type SharedCharge } from "@snappdong/core-domain";
+import { makeGroupingKey } from "../shared/grouping-key.js";
+import type { AdaptResult, InvoiceSource, LocalBasket, VendorInfo } from "../shared/types.js";
+import {
+  basketResponseSchema,
+  reorderResponseSchema,
+  pendingOrdersResponseSchema,
+  type ReorderOrder,
+} from "./schemas.js";
+
+const FALLBACK_VENDOR_NAME = "فروشنده";
+
+// --- Basket -------------------------------------------------------------
+
+export function adaptBasket(raw: unknown): AdaptResult {
+  const basket = basketResponseSchema.parse(raw).data.basket;
+  const prices = basket.prices ?? [];
+  const priceOf = (alias: string) => prices.find((p) => p.alias === alias);
+  const detailOf = (alias: string) =>
+    priceOf("TOTAL_DISCOUNT_PRICE")?.details?.find((d) => d.alias === alias)?.value ?? 0;
+
+  const products = basket.products ?? [];
+  if (products.length === 0) return { kind: "empty", source: "basket" };
+
+  const totalPrice = priceOf("TOTAL_PRICE")?.value ?? 0;
+  const vatTotal = priceOf("VAT_PRICE")?.value ?? 0;
+  const delivery = priceOf("DELIVERY_PRICE")?.value ?? 0;
+  const totalDiscount = priceOf("TOTAL_DISCOUNT_PRICE")?.value ?? 0;
+  const productDiscount = detailOf("TOTAL_PRODUCT_DISCOUNT");
+  const couponDiscountDetail = detailOf("COUPON_DISCOUNT");
+
+  // The real basket response carries per-product title, VAT and toppings; the
+  // older "thin" shape carries none of that (just id/count/price + aggregates).
+  // Detect which we're dealing with and build lines accordingly.
+  const isRich = products.some(
+    (p) => p.title !== undefined || p.vat !== undefined || p.toppings !== undefined,
+  );
+
+  let lines: InvoiceLine[];
+  let aggregates: InvoiceSnapshot["aggregates"];
+
+  if (isRich) {
+    lines = products.map((p, i) => {
+      const toppings = p.toppings ?? [];
+      let gross = p.count * p.price;
+      let discount = p.discount ?? 0;
+      for (const t of toppings) {
+        gross += t.count * t.price;
+        discount += t.discount ?? 0;
+      }
+      const vatPercent = p.vat ?? 0;
+      return {
+        id: `sf-basket-${p.id}-${i}`,
+        productId: p.id,
+        ...(p.title ? { title: p.title } : {}),
+        count: p.count,
+        grossLineTotal: gross,
+        itemDiscount: discount,
+        vatRate: vatPercent / 100,
+        taxable: vatPercent > 0,
+        groupingKey: makeGroupingKey({
+          productId: p.id,
+          ...(p.title ? { title: p.title } : {}),
+          toppings: toppings.map((t) => ({ id: t.id, count: t.count })),
+          isSpecial: p.isSpecial ?? false,
+          dealProjectCode: p.dealProjectCode ?? null,
+          unitPrice: p.price,
+        }),
+      };
+    });
+    // TOTAL_DISCOUNT_PRICE is the authoritative total discount. Per-line product
+    // discounts are already on the lines; the remainder is the basket-wide coupon.
+    const sumItemDiscount = lines.reduce((acc, l) => acc + (l.itemDiscount ?? 0), 0);
+    const couponTotal = Math.max(0, totalDiscount - sumItemDiscount);
+    aggregates = { couponDiscountTotal: couponTotal, vatTotal };
+  } else {
+    // Thin fallback: distribute TOTAL_PRICE across lines by listed base price so
+    // line gross sums exactly to TOTAL_PRICE; discounts/VAT come from aggregates.
+    const weights = products.map((p) => Math.max(0, p.price));
+    const gross = allocate(totalPrice, weights);
+    lines = products.map((p, i) => ({
+      id: `sf-basket-${p.id}-${i}`,
+      productId: p.id,
+      count: p.count,
+      grossLineTotal: gross[i]!,
+      taxable: true,
+      approximate: true,
+      groupingKey: makeGroupingKey({
+        productId: p.id,
+        isSpecial: p.isSpecial ?? false,
+        dealProjectCode: p.dealProjectCode ?? null,
+        unitPrice: p.price,
+      }),
+    }));
+    aggregates = {
+      productDiscountTotal: productDiscount,
+      couponDiscountTotal: couponDiscountDetail,
+      vatTotal,
+    };
+  }
+
+  const sharedCharges: SharedCharge[] =
+    delivery > 0 || prices.some((p) => p.alias === "DELIVERY_PRICE")
+      ? [{ kind: "delivery", label: "هزینه ارسال", amount: delivery, vatFree: true }]
+      : [];
+
+  const snapshot: InvoiceSnapshot = {
+    provider: "snappfood",
+    source: "basket",
+    vendor: basket.vendor
+      ? { id: basket.vendor.id, name: basket.vendor.name || FALLBACK_VENDOR_NAME }
+      : { id: 0, name: FALLBACK_VENDOR_NAME },
+    currency: "IRT",
+    lines,
+    sharedCharges,
+    aggregates,
+    ...(basket.total !== undefined ? { reportedTotal: basket.total } : {}),
+    ...(resolveCoupon(basket.coupon_list) ? { coupon: resolveCoupon(basket.coupon_list)! } : {}),
+  };
+  return { kind: "snapshot", snapshot };
+}
+
+function resolveCoupon(couponList: ReturnType<typeof basketResponseSchema.parse>["data"]["basket"]["coupon_list"]): CouponInfo | undefined {
+  const selected = couponList?.find((c) => c.is_selected || c.is_auto_selected) ?? couponList?.[0];
+  const discount = selected?.reward_packet?.basketDiscount;
+  if (!selected || !discount) return undefined;
+  const coupon: CouponInfo = {};
+  if (selected.id !== undefined) coupon.id = selected.id;
+  if (discount.type === "percent" && discount.value !== undefined) coupon.percent = discount.value / 100;
+  if (discount.maxDiscount !== undefined) coupon.maxDiscount = discount.maxDiscount;
+  return coupon;
+}
+
+// --- Reorder / pending (shared order shape) -----------------------------
+
+function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot {
+  const products = order.products ?? [];
+  const roots = products.filter((p) => p.rootOrderProductId === null || p.rootOrderProductId === undefined);
+  const attachedByRoot = new Map<string, typeof products>();
+  for (const p of products) {
+    if (p.rootOrderProductId === null || p.rootOrderProductId === undefined) continue;
+    const key = String(p.rootOrderProductId);
+    const list = attachedByRoot.get(key) ?? [];
+    list.push(p);
+    attachedByRoot.set(key, list);
+  }
+
+  const lines: InvoiceLine[] = roots.map((root, i) => {
+    const rootKey = String(root.orderProductId ?? root.id);
+    const toppings = root.usedToppings ?? [];
+    const addons = attachedByRoot.get(rootKey) ?? [];
+
+    let gross = root.count * root.price;
+    let discount = root.discount ?? 0;
+    for (const t of toppings) {
+      gross += t.count * t.price;
+      discount += t.discount ?? 0;
+    }
+    for (const a of addons) {
+      gross += a.count * a.price;
+      discount += a.discount ?? 0;
+    }
+
+    const vatPercent = root.vat ?? 0;
+    return {
+      id: `sf-${source}-${rootKey}-${i}`,
+      productId: root.id,
+      ...(root.title ? { title: root.title } : {}),
+      count: root.count,
+      grossLineTotal: gross,
+      itemDiscount: discount,
+      vatRate: vatPercent / 100,
+      taxable: vatPercent > 0,
+      groupingKey: makeGroupingKey({
+        productId: root.id,
+        ...(root.title ? { title: root.title } : {}),
+        toppings: [...toppings, ...addons].map((t) => ({ id: t.id, count: t.count })),
+        unitPrice: root.price,
+      }),
+    };
+  });
+
+  const sharedCharges: SharedCharge[] = [];
+  if ((order.deliveryFee ?? 0) > 0) {
+    sharedCharges.push({ kind: "delivery", label: "هزینه ارسال", amount: order.deliveryFee!, vatFree: true });
+  }
+  if ((order.serviceFee ?? 0) > 0) {
+    sharedCharges.push({ kind: "service", label: "هزینه خدمات", amount: order.serviceFee!, vatFree: true });
+  }
+
+  return {
+    provider: "snappfood",
+    source,
+    vendor: { id: order.orderId ?? 0, name: order.vendorTitle || FALLBACK_VENDOR_NAME },
+    currency: "IRT",
+    lines,
+    sharedCharges,
+    aggregates: {
+      ...(order.vatAmount !== undefined ? { vatTotal: order.vatAmount } : {}),
+      ...(order.couponDiscountAmount !== undefined ? { couponDiscountTotal: order.couponDiscountAmount } : {}),
+    },
+    reportedTotal: order.totalPrice,
+  };
+}
+
+export function adaptReorder(raw: unknown): AdaptResult {
+  const orders = reorderResponseSchema.parse(raw).data.orders ?? [];
+  if (orders.length === 0) return { kind: "empty", source: "reorder" };
+  return { kind: "snapshot", snapshot: adaptOrder(orders[0]!, "reorder") };
+}
+
+/**
+ * Adapt a reorder/history response into a LIST of past-order snapshots (the
+ * reorder page is a list the user picks from). Order is preserved (most recent
+ * first, as the API returns them).
+ */
+export function adaptReorderList(raw: unknown): InvoiceSnapshot[] {
+  const orders = reorderResponseSchema.parse(raw).data.orders ?? [];
+  return orders.map((o) => adaptOrder(o, "reorder"));
+}
+
+// --- Local basket (computed client-side, pre-checkout) ------------------
+
+/**
+ * Build an invoice snapshot directly from the frontend (localStorage) basket,
+ * for when the server has no basket yet (pre-checkout). This mirrors what the
+ * SnappFood PWA computes client-side for its cart preview. Per-line values are
+ * real (price, item discount, toppings); VAT rate and delivery come from the
+ * captured vendor info. There is no server-reported total, so the result is an
+ * estimate (every line is marked `approximate`).
+ */
+export function adaptLocalBasket(basket: LocalBasket, vendor?: VendorInfo): AdaptResult {
+  if (basket.products.length === 0) return { kind: "empty", source: "basket" };
+
+  const vatPercent = vendor?.tax ?? 0;
+  const vatRate = vatPercent / 100;
+
+  const lines: InvoiceLine[] = basket.products.map((p, i) => {
+    const unitPrice = p.price ?? 0;
+    const toppingUnit = (p.toppings ?? []).reduce((acc, t) => acc + (t.price ?? 0) * (t.count || 1), 0);
+    const gross = p.count * (unitPrice + toppingUnit);
+    const itemDiscount = p.count * (p.unitDiscount ?? 0);
+    return {
+      id: `sf-local-${p.id}-${i}`,
+      productId: p.id,
+      ...(p.title ? { title: p.title } : {}),
+      count: p.count,
+      grossLineTotal: gross,
+      itemDiscount,
+      vatRate,
+      taxable: vatPercent > 0,
+      approximate: true,
+      groupingKey: makeGroupingKey({
+        productId: p.id,
+        ...(p.title ? { title: p.title } : {}),
+        toppings: (p.toppings ?? []).map((t) => ({ id: t.id, count: t.count })),
+        isSpecial: p.isSpecial ?? false,
+        dealProjectCode: p.dealProjectCode ?? null,
+        unitPrice,
+      }),
+    };
+  });
+
+  const sharedCharges: SharedCharge[] = [];
+  if ((vendor?.deliveryFee ?? 0) > 0) {
+    sharedCharges.push({ kind: "delivery", label: "هزینه ارسال", amount: vendor!.deliveryFee!, vatFree: true });
+  }
+
+  let coupon: CouponInfo | undefined;
+  if (basket.coupon) {
+    coupon = {};
+    if (basket.coupon.id !== undefined) coupon.id = basket.coupon.id;
+    if (basket.coupon.percent !== undefined) coupon.percent = basket.coupon.percent;
+    if (basket.coupon.amount !== undefined) coupon.amount = basket.coupon.amount;
+    if (basket.coupon.maxDiscount !== undefined) coupon.maxDiscount = basket.coupon.maxDiscount;
+  }
+
+  const snapshot: InvoiceSnapshot = {
+    provider: "snappfood",
+    source: "basket",
+    vendor: { id: vendor?.id ?? 0, name: basket.vendorName || FALLBACK_VENDOR_NAME },
+    currency: "IRT",
+    lines,
+    sharedCharges,
+    aggregates: {},
+    ...(coupon ? { coupon } : {}),
+  };
+  return { kind: "snapshot", snapshot };
+}
+
+export function adaptPending(raw: unknown): AdaptResult {
+  const orders = pendingOrdersResponseSchema.parse(raw).data.orders ?? [];
+  if (orders.length === 0) return { kind: "empty", source: "pending" };
+  return { kind: "snapshot", snapshot: adaptOrder(orders[0]!, "pending") };
+}
