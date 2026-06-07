@@ -1,0 +1,255 @@
+/* Snappdong popup styles — RTL, Farsi-first, compact for a 360px popup. */
+
+:root {
+  --sd-bg: #ffffff;
+  --sd-fg: #1f2430;
+  --sd-muted: #6b7280;
+  --sd-border: #e6e8ec;
+  --sd-accent: #e7330b; /* SnappFood red */
+  --sd-accent-weak: #fdece8;
+  --sd-good: #0f9d58;
+  --sd-warn: #b8860b;
+  --sd-radius: 12px;
+  --sd-pad: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+.sd-root {
+  margin: 0;
+  direction: rtl;
+  font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
+  color: var(--sd-fg);
+  background: var(--sd-bg);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.sd-root {
+  width: 360px;
+  min-height: 220px;
+  padding: var(--sd-pad);
+}
+
+.sd-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sd-header h1 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.sd-header .sd-tag {
+  font-size: 11px;
+  color: var(--sd-muted);
+}
+
+.sd-card {
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius);
+  padding: var(--sd-pad);
+  margin-bottom: 10px;
+}
+
+.sd-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.sd-line {
+  border-bottom: 1px dashed var(--sd-border);
+  padding: 8px 0;
+}
+
+.sd-line:last-child {
+  border-bottom: none;
+}
+
+.sd-line-title {
+  font-weight: 600;
+}
+
+/* Reorder picker rows: full-width tappable cards. */
+.sd-reorder-item {
+  display: block;
+  width: 100%;
+  text-align: inherit;
+  appearance: none;
+  border: none;
+  background: transparent;
+  border-bottom: 1px dashed var(--sd-border);
+  padding: 10px 0;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.sd-reorder-item:last-child {
+  border-bottom: none;
+}
+
+.sd-reorder-item:hover {
+  background: var(--sd-border);
+  border-radius: 8px;
+}
+
+/* Scrollable container for the infinite reorder list. */
+.sd-reorder-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.sd-reorder-foot {
+  text-align: center;
+  padding: 8px 0 2px;
+  min-height: 14px;
+}
+
+.sd-muted {
+  color: var(--sd-muted);
+  font-size: 11px;
+}
+
+.sd-final {
+  font-weight: 700;
+  color: var(--sd-accent);
+}
+
+.sd-total {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sd-btn {
+  appearance: none;
+  border: none;
+  background: var(--sd-accent);
+  color: #fff;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+}
+
+.sd-btn.secondary {
+  background: var(--sd-accent-weak);
+  color: var(--sd-accent);
+}
+
+.sd-btn.ghost {
+  background: transparent;
+  color: var(--sd-muted);
+  border: 1px solid var(--sd-border);
+}
+
+.sd-btn.small {
+  width: auto;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.sd-input {
+  font: inherit;
+  padding: 7px 9px;
+  border: 1px solid var(--sd-border);
+  border-radius: 8px;
+  width: 100%;
+}
+
+.sd-pill-group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sd-pill {
+  border: 1px solid var(--sd-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.sd-pill.active {
+  background: var(--sd-accent);
+  color: #fff;
+  border-color: var(--sd-accent);
+}
+
+.sd-state {
+  text-align: center;
+  padding: 18px 8px;
+}
+
+.sd-state h2 {
+  font-size: 14px;
+  margin: 6px 0;
+}
+
+.sd-state p {
+  color: var(--sd-muted);
+  margin: 0 0 12px;
+}
+
+.sd-note {
+  font-size: 11px;
+  border-radius: 8px;
+  padding: 7px 9px;
+  margin: 6px 0;
+}
+
+.sd-note.warn {
+  background: #fff8e6;
+  color: var(--sd-warn);
+}
+
+.sd-note.good {
+  background: #eafaf0;
+  color: var(--sd-good);
+}
+
+.sd-spinner {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--sd-border);
+  border-top-color: var(--sd-accent);
+  border-radius: 50%;
+  margin: 0 auto 10px;
+  animation: sd-spin 0.8s linear infinite;
+}
+
+@keyframes sd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sd-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sd-stepper {
+  border: 1px solid var(--sd-border);
+  background: #fff;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+}

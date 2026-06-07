@@ -1,0 +1,185 @@
+import { useState } from "react";
+import type {
+  ComputedInvoice,
+  Person,
+  LineSplit,
+  SharedAllocationMode,
+  SplitResult,
+} from "@snappdong/core-application";
+import { fa } from "../farsi/strings.js";
+import { formatToman, toFarsiDigits } from "../formatters/money.js";
+import { Header } from "./StateScreens.js";
+
+export interface SplitEditorProps {
+  computed: ComputedInvoice;
+  people: Person[];
+  lineSplits: LineSplit[];
+  sharedMode: SharedAllocationMode;
+  result: SplitResult;
+  onAddPerson: (name: string) => void;
+  onRemovePerson: (id: string) => void;
+  onSetShare: (lineId: string, personId: string, qty: number) => void;
+  onSharedModeChange: (mode: SharedAllocationMode) => void;
+  onBack: () => void;
+}
+
+const MODES: { id: SharedAllocationMode; label: string }[] = [
+  { id: "equal", label: fa.split.modeEqual },
+  { id: "proportional", label: fa.split.modeProportional },
+  { id: "manual", label: fa.split.modeManual },
+];
+
+function qtyFor(lineSplits: LineSplit[], lineId: string, personId: string): number {
+  const split = lineSplits.find((s) => s.lineId === lineId);
+  return split?.shares.find((sh) => sh.personId === personId)?.qty ?? 0;
+}
+
+function assignedFor(lineSplits: LineSplit[], lineId: string): number {
+  const split = lineSplits.find((s) => s.lineId === lineId);
+  return (split?.shares ?? []).reduce((acc, sh) => acc + sh.qty, 0);
+}
+
+export function SplitEditor(props: SplitEditorProps) {
+  const { computed, people, lineSplits, sharedMode, result } = props;
+  const [name, setName] = useState("");
+
+  const addPerson = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    props.onAddPerson(trimmed);
+    setName("");
+  };
+
+  return (
+    <div className="sd-root">
+      <Header />
+
+      <button className="sd-btn ghost small" onClick={props.onBack} style={{ marginBottom: 8 }}>
+        ← {fa.split.backToSummary}
+      </button>
+
+      <div className="sd-card">
+        <strong>{fa.split.title}</strong>
+        <div className="sd-pill-group" style={{ margin: "8px 0" }}>
+          {people.map((p) => (
+            <span className="sd-pill active" key={p.id}>
+              {p.name}
+              <button
+                className="sd-stepper"
+                style={{ marginInlineStart: 6, width: 18, height: 18 }}
+                onClick={() => props.onRemovePerson(p.id)}
+                aria-label={fa.split.remove}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="sd-row">
+          <input
+            className="sd-input"
+            value={name}
+            placeholder={fa.split.personNamePlaceholder}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && addPerson()}
+          />
+          <button className="sd-btn small" onClick={addPerson}>
+            {fa.split.addPerson}
+          </button>
+        </div>
+      </div>
+
+      <div className="sd-card">
+        <div className="sd-muted" style={{ marginBottom: 6 }}>
+          {fa.split.sharedMode}
+        </div>
+        <div className="sd-pill-group">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              className={`sd-pill ${sharedMode === m.id ? "active" : ""}`}
+              onClick={() => props.onSharedModeChange(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {people.length > 0 && (
+        <div className="sd-card">
+          {computed.lines.map((line) => {
+            const assigned = assignedFor(lineSplits, line.lineId);
+            const title = line.title ?? `${fa.summary.product} #${line.productId}`;
+            return (
+              <div className="sd-line" key={line.lineId}>
+                <div className="sd-row">
+                  <span className="sd-line-title">{title}</span>
+                  <span className="sd-muted">
+                    {toFarsiDigits(assigned)}/{toFarsiDigits(line.count)} · {formatToman(line.payable)}
+                  </span>
+                </div>
+                {people.map((p) => {
+                  const q = qtyFor(lineSplits, line.lineId, p.id);
+                  const canInc = assigned < line.count;
+                  return (
+                    <div className="sd-row" key={p.id}>
+                      <span className="sd-muted">{p.name}</span>
+                      <span className="sd-qty">
+                        <button
+                          className="sd-stepper"
+                          onClick={() => props.onSetShare(line.lineId, p.id, Math.max(0, q - 1))}
+                          disabled={q === 0}
+                        >
+                          −
+                        </button>
+                        {toFarsiDigits(q)}
+                        <button
+                          className="sd-stepper"
+                          onClick={() => props.onSetShare(line.lineId, p.id, q + 1)}
+                          disabled={!canInc}
+                        >
+                          +
+                        </button>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="sd-card">
+        <strong>{fa.split.perPerson}</strong>
+        {result.people.map((b) => (
+          <div className="sd-line" key={b.personId}>
+            <div className="sd-row">
+              <span className="sd-line-title">{b.name}</span>
+              <span className="sd-final">{formatToman(b.total)}</span>
+            </div>
+            <div className="sd-row">
+              <span className="sd-muted">{fa.split.items}</span>
+              <span className="sd-muted">{formatToman(b.itemsPayable)}</span>
+            </div>
+            <div className="sd-row">
+              <span className="sd-muted">{fa.summary.shared}</span>
+              <span className="sd-muted">{formatToman(b.sharedPayable)}</span>
+            </div>
+          </div>
+        ))}
+        {result.unassignedPayable > 0 && (
+          <div className="sd-row">
+            <span className="sd-muted">{fa.split.unassigned}</span>
+            <span className="sd-muted">{formatToman(result.unassignedPayable)}</span>
+          </div>
+        )}
+        <div className="sd-row">
+          <span className="sd-total">{fa.split.total}</span>
+          <span className="sd-total">{formatToman(result.grandTotal)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
