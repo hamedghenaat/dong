@@ -1,8 +1,23 @@
 import { describe, it, expect } from "vitest";
 import { computeInvoice } from "@snappdong/core-domain";
-import { adaptBasket, adaptReorder, adaptReorderList, adaptPending, adaptLocalBasket } from "./adapter.js";
+import {
+  adaptBasket,
+  adaptReorder,
+  adaptReorderList,
+  adaptPending,
+  adaptOrderDetail,
+  parsePendingOrder,
+  adaptLocalBasket,
+} from "./adapter.js";
 import { snappfoodProvider } from "./provider.js";
-import { basketSample, basketRichSample, reorderSample, pendingEmptySample } from "./fixtures.js";
+import {
+  basketSample,
+  basketRichSample,
+  reorderSample,
+  pendingEmptySample,
+  pendingActiveSample,
+  orderDetailSample,
+} from "./fixtures.js";
 
 describe("adaptBasket (sample #1)", () => {
   it("normalizes and reconciles end-to-end to the basket total", () => {
@@ -152,38 +167,77 @@ describe("adaptReorderList", () => {
   });
 });
 
-describe("adaptPending (sample #5)", () => {
-  it("signals empty when there is no active pending order", () => {
+describe("adaptPending", () => {
+  it("signals empty for the pending list (no line items to compute from)", () => {
     expect(adaptPending(pendingEmptySample)).toEqual({ kind: "empty", source: "pending" });
+    expect(adaptPending(pendingActiveSample)).toEqual({ kind: "empty", source: "pending" });
   });
 
-  it("tolerates a live pending order with no top-level totalPrice", () => {
-    const raw = {
+  it("adapts a captured order-detail payload directly", () => {
+    const result = adaptPending(orderDetailSample);
+    expect(result.kind).toBe("snapshot");
+    if (result.kind !== "snapshot") return;
+    expect(result.snapshot.source).toBe("pending");
+  });
+});
+
+describe("parsePendingOrder", () => {
+  it("reads the active order's code/vendor from the pending list", () => {
+    expect(parsePendingOrder(pendingActiveSample)).toEqual({
+      orderId: 900000001,
+      orderCode: "smplcode",
+      vendorCode: "smplvc",
+      vendorName: "Sample Vendor",
+    });
+  });
+
+  it("returns null when there is no active order", () => {
+    expect(parsePendingOrder(pendingEmptySample)).toBeNull();
+  });
+
+  it("skips a delivered order", () => {
+    const raw = { status: true, data: { orders: [{ orderId: 1, code: "x", isDelivered: true }] } };
+    // the only order is delivered -> falls back to it (still returned), but a
+    // mix prefers the active one
+    const mixed = {
       status: true,
       data: {
         orders: [
-          {
-            orderId: 7,
-            vendorTitle: "Sample Vendor",
-            // no totalPrice — live pending orders don't carry it
-            vatAmount: 10000,
-            products: [{ id: 9, count: 1, title: "p", price: 100000, vat: 10 }],
-          },
+          { orderId: 1, code: "delivered", isDelivered: true },
+          { orderId: 2, code: "active", isDelivered: false },
         ],
       },
     };
-    const result = adaptPending(raw);
+    expect(parsePendingOrder(raw)?.orderId).toBe(1);
+    expect(parsePendingOrder(mixed)?.orderId).toBe(2);
+  });
+});
+
+describe("adaptOrderDetail (getOrderDetailData)", () => {
+  it("computes per-item final payable and reconciles to the order total", () => {
+    const result = adaptOrderDetail(orderDetailSample);
     if (result.kind !== "snapshot") throw new Error("expected snapshot");
-    expect(result.snapshot.reportedTotal).toBeUndefined();
-    expect(result.snapshot.lines).toHaveLength(1);
+
+    const line = result.snapshot.lines[0]!;
+    expect(line.title).toBe("Sample Item A");
+    // gross = 1×435000 + 1×19000 topping
+    expect(line.grossLineTotal).toBe(454000);
+    expect(line.itemDiscount).toBe(21750);
+
+    const computed = computeInvoice(result.snapshot);
+    expect(computed.subtotalGross).toBe(454000);
+    expect(computed.itemDiscountTotal).toBe(21750);
+    expect(computed.couponDiscountTotal).toBe(21613);
+    expect(computed.vatTotal).toBe(41063);
+    expect(computed.payableTotal).toBe(451700);
+    expect(computed.reconciled).toBe(true);
   });
 
-  it("signals empty when the pending order has no line items", () => {
-    const raw = {
-      status: true,
-      data: { orders: [{ orderId: 7, vendorTitle: "Sample Vendor", products: [] }] },
-    };
-    expect(adaptPending(raw)).toEqual({ kind: "empty", source: "pending" });
+  it("signals empty when the order detail has no products", () => {
+    expect(adaptOrderDetail({ prices: { totalPrice: 0 }, products: [] })).toEqual({
+      kind: "empty",
+      source: "pending",
+    });
   });
 });
 

@@ -15,11 +15,12 @@
 
 import { allocate, type InvoiceSnapshot, type InvoiceLine, type CouponInfo, type SharedCharge } from "@snappdong/core-domain";
 import { makeGroupingKey } from "../shared/grouping-key.js";
-import type { AdaptResult, InvoiceSource, LocalBasket, VendorInfo } from "../shared/types.js";
+import type { AdaptResult, InvoiceSource, LocalBasket, PendingOrderRef, VendorInfo } from "../shared/types.js";
 import {
   basketResponseSchema,
   reorderResponseSchema,
   pendingOrdersResponseSchema,
+  orderDetailResponseSchema,
   type ReorderOrder,
 } from "./schemas.js";
 
@@ -303,11 +304,92 @@ export function adaptLocalBasket(basket: LocalBasket, vendor?: VendorInfo): Adap
   return { kind: "snapshot", snapshot };
 }
 
+/**
+ * Adapt a "pending" payload. The userPendingOrders list carries no line items,
+ * so on its own it yields empty (the use-case then fetches the order detail).
+ * But the order-follow page fetches getOrderDetailData, which DOES have line
+ * items — if we captured that, adapt it directly here.
+ */
 export function adaptPending(raw: unknown): AdaptResult {
+  if (looksLikeOrderDetail(raw)) return adaptOrderDetail(raw);
+  return { kind: "empty", source: "pending" };
+}
+
+function looksLikeOrderDetail(raw: unknown): boolean {
+  return typeof raw === "object" && raw !== null && "products" in raw && "prices" in raw;
+}
+
+/** Read the active (not-yet-delivered) order's identity from the pending list. */
+export function parsePendingOrder(raw: unknown): PendingOrderRef | null {
   const orders = pendingOrdersResponseSchema.parse(raw).data.orders ?? [];
-  const order = orders[0];
-  // No order, or an order with no line items (nothing to compute a per-item
-  // invoice from) → surface an empty state rather than an empty template.
-  if (!order || (order.products ?? []).length === 0) return { kind: "empty", source: "pending" };
-  return { kind: "snapshot", snapshot: adaptOrder(order, "pending") };
+  const active = orders.find((o) => o.isDelivered !== true) ?? orders[0];
+  if (!active) return null;
+  const ref: PendingOrderRef = { orderId: active.orderId };
+  if (active.code) ref.orderCode = active.code;
+  if (active.vendorCode) ref.vendorCode = active.vendorCode;
+  if (active.vendor) ref.vendorName = active.vendor;
+  return ref;
+}
+
+/**
+ * Adapt a full order-detail (getOrderDetailData) response into a snapshot. The
+ * detail has per-line price/quantity/discount + toppings, plus an aggregate
+ * `prices` block (vatAmount, couponDiscountAmount, fees). VAT is an aggregate
+ * here (no per-line rate), so the engine allocates it proportionally; the order
+ * total reconciles exactly.
+ */
+export function adaptOrderDetail(raw: unknown): AdaptResult {
+  const detail = orderDetailResponseSchema.parse(raw);
+  const products = detail.products ?? [];
+  if (products.length === 0) return { kind: "empty", source: "pending" };
+  const prices = detail.prices;
+
+  const lines: InvoiceLine[] = products.map((p, i) => {
+    const toppings = p.toppings ?? [];
+    let gross = p.quantity * p.price;
+    let discount = p.productDiscount ?? 0;
+    for (const t of toppings) {
+      gross += t.quantity * t.price;
+      discount += t.productDiscount ?? 0;
+    }
+    return {
+      id: `sf-pending-${p.productVariationId}-${i}`,
+      productId: p.productVariationId,
+      ...(p.title ? { title: p.title } : {}),
+      count: p.quantity,
+      grossLineTotal: gross,
+      itemDiscount: discount,
+      // VAT comes from the aggregate prices.vatAmount, allocated by the engine.
+      taxable: true,
+      groupingKey: makeGroupingKey({
+        productId: p.productVariationId,
+        ...(p.title ? { title: p.title } : {}),
+        toppings: toppings.map((t) => ({ id: t.productVariationId ?? 0, count: t.quantity })),
+        unitPrice: p.price,
+      }),
+    };
+  });
+
+  const sharedCharges: SharedCharge[] = [];
+  if ((prices?.deliveryFee ?? 0) > 0) {
+    sharedCharges.push({ kind: "delivery", label: "هزینه ارسال", amount: prices!.deliveryFee!, vatFree: true });
+  }
+  if ((prices?.serviceFee ?? 0) > 0) {
+    sharedCharges.push({ kind: "service", label: "هزینه خدمات", amount: prices!.serviceFee!, vatFree: true });
+  }
+
+  const snapshot: InvoiceSnapshot = {
+    provider: "snappfood",
+    source: "pending",
+    vendor: { id: detail.vendor?.vendorId ?? 0, name: detail.vendor?.name || FALLBACK_VENDOR_NAME },
+    currency: "IRT",
+    lines,
+    sharedCharges,
+    aggregates: {
+      ...(prices?.vatAmount !== undefined ? { vatTotal: prices.vatAmount } : {}),
+      ...(prices?.couponDiscountAmount !== undefined ? { couponDiscountTotal: prices.couponDiscountAmount } : {}),
+    },
+    ...(prices?.totalPrice !== undefined ? { reportedTotal: prices.totalPrice } : {}),
+  };
+  return { kind: "snapshot", snapshot };
 }

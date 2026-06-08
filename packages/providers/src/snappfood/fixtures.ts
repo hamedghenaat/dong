@@ -150,3 +150,70 @@ export const pendingEmptySample = {
     show_butler_fab: true,
   },
 } as const;
+
+// Real `userPendingOrders` with an active (paid, in-progress) order: a tracking
+// record with the order's identity/status but NO line items. We read `code` to
+// fetch the full detail.
+export const pendingActiveSample = {
+  status: true,
+  data: {
+    orders: [
+      {
+        orderId: 900000001,
+        status: "Sample status",
+        code: "smplcode",
+        vendor: "Sample Vendor",
+        vendorCode: "smplvc",
+        vendorId: "458947",
+        isDelivered: false,
+      },
+    ],
+    last_not_reviewed_order: { orderCode: "smplcode", vendorTitle: "Sample Vendor", orderId: 900000001 },
+    pub_sub_token: "redacted.pub.sub",
+    show_butler_fab: true,
+  },
+} as const;
+
+// Real `getOrderDetailData` response: full detail for one order. Reconciles:
+// gross 454000 − itemDiscount 21750 − coupon 21613 + VAT 41063 + delivery 0
+// = total 451700.
+export const orderDetailSample = {
+  orderState: "19",
+  primaryState: 4,
+  secondaryState: 19,
+  order: { orderId: 900000001, orderCode: "smplcode" },
+  vendor: { name: "Sample Vendor", vendorId: 458947, vendorCode: "smplvc", type: "RESTAURANT" },
+  prices: {
+    containerPrice: 0,
+    deliveryFee: 0,
+    grossDeliveryFee: 39600,
+    vatAmount: 41063,
+    totalPrice: 451700,
+    subTotalDiscount: 21750,
+    couponDiscountAmount: 21613,
+    sumAllDiscount: 43363,
+    serviceFee: 0,
+  },
+  products: [
+    {
+      productVariationId: 33367659,
+      productId: null,
+      title: "Sample Item A",
+      price: 435000,
+      totalPrice: 413250,
+      quantity: 1,
+      productDiscount: 21750,
+      toppings: [
+        {
+          productVariationId: 33434309,
+          productId: null,
+          title: "Sample Topping",
+          price: 19000,
+          totalPrice: 19000,
+          quantity: 1,
+          productDiscount: 0,
+        },
+      ],
+    },
+  ],
+} as const;

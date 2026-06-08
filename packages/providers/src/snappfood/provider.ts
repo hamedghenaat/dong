@@ -12,10 +12,19 @@ import type {
   InvoiceSource,
   AdaptResult,
   LocalBasket,
+  PendingOrderRef,
   VendorInfo,
 } from "../shared/types.js";
 import type { InvoiceSnapshot } from "@snappdong/core-domain";
-import { adaptBasket, adaptPending, adaptReorder, adaptReorderList, adaptLocalBasket } from "./adapter.js";
+import {
+  adaptBasket,
+  adaptPending,
+  adaptOrderDetail,
+  adaptReorder,
+  adaptReorderList,
+  adaptLocalBasket,
+  parsePendingOrder,
+} from "./adapter.js";
 import { parseLocalBasket } from "./local-basket.js";
 
 const ORIGIN = "https://snappfood.ir";
@@ -133,6 +142,14 @@ export const snappfoodProvider: Provider = {
     };
   },
 
+  orderDetailRequest(ctx: SessionContext, orderCode: string): RequestSpec {
+    return {
+      url: buildUrl("/mobile/v3/order/getOrderDetailData", ctx, { orderCode }),
+      method: "GET",
+      headers: baseHeaders(ctx),
+    };
+  },
+
   reorderRequest(ctx: SessionContext, page = 0): RequestSpec {
     return {
       url: buildUrl("/mobile/v1/order/reorder", ctx, {
@@ -155,6 +172,14 @@ export const snappfoodProvider: Provider = {
       case "reorder":
         return adaptReorder(raw);
     }
+  },
+
+  parsePendingOrder(raw: unknown): PendingOrderRef | null {
+    return parsePendingOrder(raw);
+  },
+
+  adaptOrderDetail(raw: unknown): AdaptResult {
+    return adaptOrderDetail(raw);
   },
 
   adaptReorderList(raw: unknown): InvoiceSnapshot[] {

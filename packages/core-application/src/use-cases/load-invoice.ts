@@ -1,12 +1,20 @@
 /**
  * Load-invoice use-case.
  *
- * Orchestrates: pick provider by URL -> get session -> try sources in priority
- * order (basket -> pending order) -> adapt -> run the pure billing engine.
- * Returns a discriminated result the UI maps directly onto its state machine.
+ * Orchestrates: pick provider by URL -> get session -> try sources in the order
+ * the "current order" actually lives in the SnappFood lifecycle:
+ *   1. local basket   — the frontend cart kept in the page's localStorage
+ *                       (where it lives BEFORE checkout)
+ *   2. server basket  — a basket payload captured from the page, else an
+ *                       authenticated GET (exists during/after checkout)
+ *   3. pending order  — a paid, in-progress order. The pending list has no line
+ *                       items, so we read the active order's code and fetch its
+ *                       full detail (getOrderDetailData) to build the invoice.
+ * Each result is adapted and run through the pure billing engine, then returned
+ * as a discriminated result the UI maps directly onto its state machine.
  *
  * Reorder is intentionally NOT part of the automatic fallback (it is history,
- * not an active order); it is exposed separately for future history features.
+ * not an active order); it is exposed separately for the history picker.
  */
 
 import { computeInvoice, type ComputedInvoice, type InvoiceSnapshot } from "@snappdong/core-domain";
@@ -36,9 +44,6 @@ export type LoadInvoiceResult =
   | { status: "snapshot-ready"; source: InvoiceSource; snapshot: InvoiceSnapshot; computed: ComputedInvoice }
   | { status: "error"; message: string };
 
-/** Sources tried automatically, in priority order. */
-const AUTO_SOURCES: readonly InvoiceSource[] = ["basket", "pending"];
-
 export async function loadInvoice(deps: LoadInvoiceDeps, pageUrl: string): Promise<LoadInvoiceResult> {
   const provider = deps.resolveProvider(pageUrl);
   if (!provider) return { status: "unsupported-site" };
@@ -51,78 +56,128 @@ export async function loadInvoice(deps: LoadInvoiceDeps, pageUrl: string): Promi
   }
   const token = ctx?.token;
 
-  // Try each source in priority order. For each, prefer a payload captured
-  // passively from the page (essential for the basket, read by the PWA via a
-  // PUT we must not replay); otherwise fall back to an authenticated GET.
-  // A failure on one source (e.g. basket GET returning 405 with no active
-  // basket) must NOT abort the flow — fall through to the next source.
+  const ready = (source: InvoiceSource, snapshot: InvoiceSnapshot): LoadInvoiceResult => ({
+    status: "snapshot-ready",
+    source,
+    snapshot,
+    computed: computeInvoice(snapshot),
+  });
+
+  // A failure on one source must NOT abort the flow — fall through to the next.
   let lastError: string | undefined;
   let gotData = false; // captured or fetched a raw payload for at least one source
-  for (const source of AUTO_SOURCES) {
+
+  // 1. Local basket (the frontend cart in localStorage). Pre-checkout this is
+  //    the ONLY place the basket exists, and it needs no network.
+  const local = await computeLocalBasket(provider, deps, ctx);
+  if (local) return ready("basket", local);
+
+  // 2. Server-side basket: a payload captured from the page, else a GET.
+  {
     let raw: unknown = null;
-
-    // Most accurate for the basket: sync the frontend (localStorage) basket to
-    // the server and read the result, so adding/removing items is reflected
-    // without the user reopening the cart or refreshing the page.
-    if (source === "basket" && ctx && token) {
+    if (deps.payloads) {
       try {
-        raw = await syncBasket(provider, deps, ctx);
-      } catch (err) {
-        lastError = errorMessage(err);
-        raw = null;
-      }
-    }
-
-    if (raw == null && deps.payloads) {
-      try {
-        raw = await deps.payloads.get(source);
+        raw = await deps.payloads.get("basket");
       } catch {
         raw = null;
       }
     }
-
-    if (raw == null) {
-      if (!ctx || !token) continue; // no captured payload and no token to fetch with
+    if (raw == null && ctx && token) {
       try {
-        const spec =
-          source === "basket" ? provider.basketRequest(ctx) : provider.pendingRequest(ctx);
-        raw = await deps.executor.execute(spec);
+        raw = await deps.executor.execute(provider.basketRequest(ctx));
       } catch (err) {
         lastError = errorMessage(err);
-        continue;
+        raw = null;
       }
     }
-
-    gotData = true;
-    try {
-      const result = provider.adapt(source, raw);
-      if (result.kind === "snapshot") {
-        return {
-          status: "snapshot-ready",
-          source,
-          snapshot: result.snapshot,
-          computed: computeInvoice(result.snapshot),
-        };
+    if (raw != null) {
+      gotData = true;
+      try {
+        const result = provider.adapt("basket", raw);
+        if (result.kind === "snapshot") return ready("basket", result.snapshot);
+        lastError = undefined; // empty: no active basket, keep going
+      } catch (err) {
+        lastError = errorMessage(err);
       }
-      // kind === "empty": no active order for this source; clear any prior error.
-      lastError = undefined;
-    } catch (err) {
-      lastError = errorMessage(err);
     }
   }
 
-  // The server has no basket before checkout (it's kept only in the page's
-  // localStorage). If items are sitting in the local basket, compute the invoice
-  // from it directly — same data the SnappFood cart preview uses.
-  const local = await computeLocalBasket(provider, deps, ctx);
-  if (local) {
-    return { status: "snapshot-ready", source: "basket", snapshot: local, computed: computeInvoice(local) };
+  // 3. Pending (paid, in-progress) order -> fetch its full detail for line items.
+  const pending = await loadPendingInvoice(provider, deps, ctx, token);
+  if (pending.snapshot) return ready("pending", pending.snapshot);
+  if (pending.gotData) {
+    gotData = true;
+    lastError = pending.error;
   }
 
   if (lastError !== undefined) return { status: "error", message: lastError };
   // Couldn't even attempt anything (no token, nothing captured) -> not authenticated.
   if (!token && !gotData) return { status: "not-authenticated" };
   return { status: "no-active-order" };
+}
+
+/**
+ * Resolve the active pending order's invoice: take a captured order-detail
+ * payload if present, otherwise read the pending list, find the active order,
+ * and fetch its full detail. Returns whether any data was seen and any error.
+ */
+async function loadPendingInvoice(
+  provider: Provider,
+  deps: LoadInvoiceDeps,
+  ctx: SessionContext | null,
+  token: string | undefined,
+): Promise<{ snapshot?: InvoiceSnapshot; gotData: boolean; error?: string }> {
+  // The order-follow page fetches getOrderDetailData; if we captured it, use it.
+  if (deps.payloads) {
+    let raw: unknown = null;
+    try {
+      raw = await deps.payloads.get("pending");
+    } catch {
+      raw = null;
+    }
+    if (raw != null) {
+      try {
+        const result = provider.adapt("pending", raw);
+        if (result.kind === "snapshot") return { snapshot: result.snapshot, gotData: true };
+      } catch {
+        // not an order-detail payload; fall through to a live fetch
+      }
+    }
+  }
+
+  if (!ctx || !token) return { gotData: false };
+  if (!provider.parsePendingOrder || !provider.orderDetailRequest || !provider.adaptOrderDetail) {
+    return { gotData: false };
+  }
+
+  let pendingRaw: unknown;
+  try {
+    pendingRaw = await deps.executor.execute(provider.pendingRequest(ctx));
+  } catch (err) {
+    return { gotData: true, error: errorMessage(err) };
+  }
+
+  let ref;
+  try {
+    ref = provider.parsePendingOrder(pendingRaw);
+  } catch (err) {
+    return { gotData: true, error: errorMessage(err) };
+  }
+  if (!ref?.orderCode) return { gotData: true };
+
+  let detailRaw: unknown;
+  try {
+    detailRaw = await deps.executor.execute(provider.orderDetailRequest(ctx, ref.orderCode));
+  } catch (err) {
+    return { gotData: true, error: errorMessage(err) };
+  }
+  try {
+    const result = provider.adaptOrderDetail(detailRaw);
+    if (result.kind === "snapshot") return { snapshot: result.snapshot, gotData: true };
+  } catch (err) {
+    return { gotData: true, error: errorMessage(err) };
+  }
+  return { gotData: true };
 }
 
 /**
@@ -148,25 +203,6 @@ async function computeLocalBasket(
   const vendor = ctx?.vendorInfo?.[basket.vendorCode];
   const result = provider.adaptLocalBasket(basket, vendor);
   return result.kind === "snapshot" ? result.snapshot : null;
-}
-
-/**
- * Read the provider's frontend basket from localStorage and sync it to the
- * server, returning the raw basket response. Returns null when there is no
- * local basket, or the provider/reader doesn't support syncing.
- */
-async function syncBasket(
-  provider: Provider,
-  deps: LoadInvoiceDeps,
-  ctx: SessionContext,
-): Promise<unknown | null> {
-  if (!deps.localStorage || !provider.parseLocalBasket || !provider.basketSyncRequest) return null;
-  if (!provider.localBasketStorageKey) return null;
-  const rawStore = await deps.localStorage.read(provider.localBasketStorageKey);
-  const localBasket = provider.parseLocalBasket(rawStore);
-  if (!localBasket || localBasket.products.length === 0) return null;
-  const spec = provider.basketSyncRequest(ctx, localBasket);
-  return deps.executor.execute(spec);
 }
 
 function errorMessage(err: unknown): string {

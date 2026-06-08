@@ -20,7 +20,9 @@ function classifyPayload(url: string): "basket" | "pending" | "reorder" | null {
   try {
     const p = new URL(url, location.origin).pathname;
     if (/\/basket\//.test(p)) return "basket";
-    if (/userPendingOrders/.test(p)) return "pending";
+    // userPendingOrders is the pending list; getOrderDetailData is a single
+    // order's full detail (line items) — both feed the "pending" source.
+    if (/userPendingOrders|getOrderDetailData/.test(p)) return "pending";
     if (/order\/reorder/.test(p)) return "reorder";
   } catch {
     /* ignore */

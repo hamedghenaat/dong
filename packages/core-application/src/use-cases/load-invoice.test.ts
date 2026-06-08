@@ -40,7 +40,7 @@ describe("loadInvoice", () => {
     expect(result.status).toBe("no-active-order");
   });
 
-  it("auto-syncs the localStorage basket via PUT and computes it", async () => {
+  it("computes the local (localStorage) basket first, without any network", async () => {
     const persist = JSON.stringify({
       baskets: JSON.stringify({
         "7jrx8m": {
@@ -49,20 +49,21 @@ describe("loadInvoice", () => {
           addressId: 1,
           expeditionType: "DELIVERY",
           updatedAt: 2,
-          products: [{ id: 31425111, count: 1, toppings: [] }],
+          products: [
+            { id: 31425111, count: 1, price: 1500000, productTitle: "Sample Item", toppings: [{ id: 1, count: 1, price: 11500 }] },
+          ],
         },
       }),
     });
-    const calls: { method: string; body?: string }[] = [];
     const executor: RequestExecutor = {
-      execute: async (spec) => {
-        calls.push({ method: spec.method, ...(spec.body ? { body: spec.body } : {}) });
-        return snappfoodFixtures.basketRichSample;
+      execute: async () => {
+        throw new Error("should not fetch when a local basket exists");
       },
     };
     const deps: LoadInvoiceDeps = {
       resolveProvider: resolveProviderByUrl,
-      session,
+      // vendorInfo supplies the VAT rate + delivery for the local compute.
+      session: { get: async () => ({ token: "t", query: {}, vendorInfo: { "7jrx8m": { id: 443818, tax: 10, deliveryFee: 0 } } }) },
       executor,
       localStorage: { read: async () => persist },
     };
@@ -70,11 +71,29 @@ describe("loadInvoice", () => {
     expect(result.status).toBe("snapshot-ready");
     if (result.status !== "snapshot-ready") return;
     expect(result.source).toBe("basket");
-    expect(result.computed.payableTotal).toBe(1579517);
-    // The sync request is a PUT carrying the actions body.
-    expect(calls[0]!.method).toBe("PUT");
-    expect(calls[0]!.body).toContain("clearProducts");
-    expect(calls[0]!.body).toContain("31425111");
+    // gross 1,511,500; coupon none; VAT 10% = 151,150 -> 1,662,650 estimate
+    expect(result.computed.subtotalGross).toBe(1511500);
+    expect(result.computed.vatTotal).toBe(151150);
+  });
+
+  it("resolves an active pending order via its detail (pending list -> getOrderDetailData)", async () => {
+    const executor: RequestExecutor = {
+      execute: async (spec) => {
+        if (spec.url.includes("userPendingOrders")) return snappfoodFixtures.pendingActiveSample;
+        if (spec.url.includes("getOrderDetailData")) {
+          expect(spec.url).toContain("orderCode=smplcode");
+          return snappfoodFixtures.orderDetailSample;
+        }
+        // basket GET: no active server basket
+        return { status: true, data: { basket: { prices: [], products: [] } } };
+      },
+    };
+    const result = await loadInvoice(depsWith(executor), "https://snappfood.ir/orders/");
+    expect(result.status).toBe("snapshot-ready");
+    if (result.status !== "snapshot-ready") return;
+    expect(result.source).toBe("pending");
+    expect(result.computed.payableTotal).toBe(451700);
+    expect(result.computed.reconciled).toBe(true);
   });
 
   it("uses a captured basket payload (no token, no fetch needed)", async () => {

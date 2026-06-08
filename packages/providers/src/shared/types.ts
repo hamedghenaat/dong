@@ -100,6 +100,18 @@ export interface VendorInfo {
 export type InvoiceSource = "basket" | "pending" | "reorder";
 
 /**
+ * Identity of the active pending (paid, in-progress) order, parsed from the
+ * pending-orders list. Its `orderCode` is used to fetch the full order detail
+ * (which carries the line items needed to build a splittable invoice).
+ */
+export interface PendingOrderRef {
+  orderId: number;
+  orderCode?: string;
+  vendorCode?: string;
+  vendorName?: string;
+}
+
+/**
  * Result of adapting a raw payload: either a usable snapshot, or an explicit
  * "empty" signal (e.g. no active basket / no pending order) so the use-case can
  * fall through to the next source.
@@ -122,10 +134,23 @@ export interface Provider {
   basketSyncRequest?(ctx: SessionContext, basket: LocalBasket): RequestSpec;
   /** Build the request to read pending orders. */
   pendingRequest(ctx: SessionContext): RequestSpec;
+  /**
+   * Build the request to read a single order's full detail by its order code.
+   * Used to fetch line items for the active pending order (the pending list has
+   * none). Optional: providers without a separate detail endpoint omit it.
+   */
+  orderDetailRequest?(ctx: SessionContext, orderCode: string): RequestSpec;
   /** Build the request to read reorder/history data (paginated, 0-based page). */
   reorderRequest(ctx: SessionContext, page?: number): RequestSpec;
   /** Adapt a raw response for the given source into the normalized model. */
   adapt(source: InvoiceSource, raw: unknown): AdaptResult;
+  /**
+   * Parse the pending-orders list into the active order's identity, or null when
+   * there is no active order. Optional.
+   */
+  parsePendingOrder?(raw: unknown): PendingOrderRef | null;
+  /** Adapt a full order-detail response into a snapshot. Optional. */
+  adaptOrderDetail?(raw: unknown): AdaptResult;
   /** Adapt a reorder/history response into a list of past-order snapshots. */
   adaptReorderList(raw: unknown): InvoiceSnapshot[];
   /**

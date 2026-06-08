@@ -162,14 +162,27 @@ export const reorderResponseSchema = z
 export type ReorderResponse = z.infer<typeof reorderResponseSchema>;
 export type ReorderOrder = z.infer<typeof reorderOrder>;
 
+// A live pending order (userPendingOrders) is a tracking record: it carries the
+// order's identity and status but NO line items or prices. To build an invoice
+// we read its `code` and fetch the full order detail separately.
+const pendingTrackingOrder = z
+  .object({
+    orderId: z.number(),
+    code: z.string().optional(),
+    status: z.string().optional(),
+    vendor: z.string().optional(),
+    vendorCode: z.string().optional(),
+    vendorId: z.union([z.string(), z.number()]).optional(),
+    isDelivered: z.boolean().optional(),
+  })
+  .passthrough();
+
 export const pendingOrdersResponseSchema = z
   .object({
     status: z.boolean().optional(),
     data: z
       .object({
-        // When the user has an active pending order, entries mirror the reorder
-        // order shape; in the sample this is empty.
-        orders: z.array(reorderOrder).optional(),
+        orders: z.array(pendingTrackingOrder).optional(),
         last_not_reviewed_order: z
           .object({ orderCode: z.string().optional(), orderId: z.number().optional() })
           .passthrough()
@@ -181,3 +194,63 @@ export const pendingOrdersResponseSchema = z
   .passthrough();
 
 export type PendingOrdersResponse = z.infer<typeof pendingOrdersResponseSchema>;
+
+// --- Order detail (getOrderDetailData) ----------------------------------
+// Full detail for a single order (used for the active pending order). Unlike the
+// pending list, this DOES carry products + an aggregate prices block.
+
+const orderDetailTopping = z
+  .object({
+    productVariationId: z.number().optional(),
+    title: z.string().optional(),
+    price: z.number(),
+    totalPrice: optNum,
+    quantity: z.number(),
+    productDiscount: optNum,
+  })
+  .passthrough();
+
+const orderDetailProduct = z
+  .object({
+    productVariationId: z.number(),
+    productId: z.number().nullable().optional(),
+    title: z.string().optional(),
+    price: z.number(),
+    totalPrice: optNum,
+    quantity: z.number(),
+    productDiscount: optNum,
+    toppings: z.array(orderDetailTopping).optional(),
+  })
+  .passthrough();
+
+const orderDetailPrices = z
+  .object({
+    totalPrice: optNum,
+    vatAmount: optNum,
+    couponDiscountAmount: optNum,
+    subTotalDiscount: optNum,
+    deliveryFee: optNum,
+    serviceFee: optNum,
+  })
+  .passthrough();
+
+export const orderDetailResponseSchema = z
+  .object({
+    order: z
+      .object({ orderId: z.number().optional(), orderCode: z.string().optional() })
+      .passthrough()
+      .optional(),
+    vendor: z
+      .object({
+        name: z.string().optional(),
+        vendorId: z.union([z.number(), z.string()]).optional(),
+        vendorCode: z.string().optional(),
+      })
+      .passthrough()
+      .optional(),
+    prices: orderDetailPrices.optional(),
+    products: z.array(orderDetailProduct).optional(),
+  })
+  .passthrough();
+
+export type OrderDetailResponse = z.infer<typeof orderDetailResponseSchema>;
