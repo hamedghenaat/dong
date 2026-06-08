@@ -75,6 +75,7 @@ interface PopupState {
   init: () => Promise<void>;
   grantPermission: () => Promise<void>;
   reload: () => Promise<void>;
+  liveReload: () => void;
   showReorders: () => Promise<void>;
   loadMoreReorders: () => Promise<void>;
   selectReorder: (index: number) => Promise<void>;
@@ -175,6 +176,13 @@ export const usePopupStore = create<PopupState>((set, get) => ({
         set({ status: "error", errorMessage: result.message });
         break;
     }
+  },
+
+  liveReload() {
+    // Only auto-refresh the live-basket views, so we don't yank the user out of
+    // an in-progress split or the reorder picker when a new payload arrives.
+    const st = get().status;
+    if (st === "snapshot-ready" || st === "no-active-order") void get().reload();
   },
 
   async showReorders() {

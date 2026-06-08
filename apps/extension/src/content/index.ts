@@ -85,6 +85,13 @@ window.addEventListener("message", (event: MessageEvent) => {
   if (data?.source === "snappdong-payload" && data.kind && data.payload !== undefined) {
     payloads[data.kind] = data.payload;
     updateBadge(data.kind, data.payload);
+    // Tell the popup (if open) to re-load so totals/items update live after an
+    // add-to-cart. Best-effort: no receiver when the popup is closed.
+    try {
+      chrome.runtime.sendMessage({ type: "PAYLOAD_UPDATED", kind: data.kind }, () => void chrome.runtime.lastError);
+    } catch {
+      /* ignore */
+    }
   }
 });
 

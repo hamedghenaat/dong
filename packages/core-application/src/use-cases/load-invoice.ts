@@ -67,42 +67,47 @@ export async function loadInvoice(deps: LoadInvoiceDeps, pageUrl: string): Promi
   let lastError: string | undefined;
   let gotData = false; // captured or fetched a raw payload for at least one source
 
-  // 1. Local basket (the frontend cart in localStorage). Pre-checkout this is
-  //    the ONLY place the basket exists, and it needs no network.
-  const local = await computeLocalBasket(provider, deps, ctx);
-  if (local) return ready("basket", local);
-
-  // 2. Server-side basket: a payload captured from the page, else a GET.
-  {
+  // 1. Server basket captured passively from the page — the response to the
+  //    PWA's own basket call (the PUT it fires on every add-to-cart, status 200).
+  //    This is the exact, reconciling basket, so it wins over the local estimate.
+  if (deps.payloads) {
     let raw: unknown = null;
-    if (deps.payloads) {
-      try {
-        raw = await deps.payloads.get("basket");
-      } catch {
-        raw = null;
-      }
-    }
-    if (raw == null && ctx && token) {
-      try {
-        raw = await deps.executor.execute(provider.basketRequest(ctx));
-      } catch (err) {
-        lastError = errorMessage(err);
-        raw = null;
-      }
+    try {
+      raw = await deps.payloads.get("basket");
+    } catch {
+      raw = null;
     }
     if (raw != null) {
       gotData = true;
       try {
         const result = provider.adapt("basket", raw);
         if (result.kind === "snapshot") return ready("basket", result.snapshot);
-        lastError = undefined; // empty: no active basket, keep going
+        lastError = undefined; // empty: basket was cleared, keep going
       } catch (err) {
         lastError = errorMessage(err);
       }
     }
   }
 
-  // 3. Pending (paid, in-progress) order -> fetch its full detail for line items.
+  // 2. Local basket (the frontend cart in localStorage). Used when we haven't yet
+  //    captured a server basket response; it's an estimate but needs no network.
+  const local = await computeLocalBasket(provider, deps, ctx);
+  if (local) return ready("basket", local);
+
+  // 3. Server basket GET fallback (authenticated).
+  if (ctx && token) {
+    try {
+      const raw = await deps.executor.execute(provider.basketRequest(ctx));
+      gotData = true;
+      const result = provider.adapt("basket", raw);
+      if (result.kind === "snapshot") return ready("basket", result.snapshot);
+      lastError = undefined;
+    } catch (err) {
+      lastError = errorMessage(err);
+    }
+  }
+
+  // 4. Pending (paid, in-progress) order -> fetch its full detail for line items.
   const pending = await loadPendingInvoice(provider, deps, ctx, token);
   if (pending.snapshot) return ready("pending", pending.snapshot);
   if (pending.gotData) {

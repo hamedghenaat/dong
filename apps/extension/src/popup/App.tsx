@@ -22,6 +22,23 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Live update: when the content script reports a freshly captured payload (e.g.
+  // the basket changed after add-to-cart), re-load. Debounced to coalesce bursts.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const listener = (msg: { type?: string }) => {
+      if (msg?.type === "PAYLOAD_UPDATED") {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => usePopupStore.getState().liveReload(), 400);
+      }
+    };
+    chrome.runtime.onMessage.addListener(listener);
+    return () => {
+      chrome.runtime.onMessage.removeListener(listener);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
   switch (s.status) {
     case "init":
     case "loading":

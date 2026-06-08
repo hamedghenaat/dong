@@ -76,6 +76,31 @@ describe("loadInvoice", () => {
     expect(result.computed.vatTotal).toBe(151150);
   });
 
+  it("prefers a captured server basket (exact) over the local estimate", async () => {
+    const persist = JSON.stringify({
+      baskets: JSON.stringify({
+        "7jrx8m": {
+          vendor: { vendorCode: "7jrx8m" },
+          updatedAt: 2,
+          products: [{ id: 31425111, count: 1, price: 999999, productTitle: "Local Estimate", toppings: [] }],
+        },
+      }),
+    });
+    const deps: LoadInvoiceDeps = {
+      resolveProvider: resolveProviderByUrl,
+      session: { get: async () => ({ token: "t", query: {}, vendorInfo: { "7jrx8m": { id: 443818, tax: 10 } } }) },
+      executor: { execute: async () => { throw new Error("should not fetch"); } },
+      payloads: { get: async (s) => (s === "basket" ? snappfoodFixtures.basketRichSample : null) },
+      localStorage: { read: async () => persist },
+    };
+    const result = await loadInvoice(deps, "https://snappfood.ir/restaurant/menu/x");
+    expect(result.status).toBe("snapshot-ready");
+    if (result.status !== "snapshot-ready") return;
+    // The exact captured basket reconciles to 1,579,517 (not the local estimate).
+    expect(result.computed.payableTotal).toBe(1579517);
+    expect(result.computed.reconciled).toBe(true);
+  });
+
   it("resolves an active pending order via its detail (pending list -> getOrderDetailData)", async () => {
     const executor: RequestExecutor = {
       execute: async (spec) => {

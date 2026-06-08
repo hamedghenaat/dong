@@ -63,6 +63,15 @@ export interface SetBadgeMessage {
   text: string;
 }
 
+/**
+ * content -> popup: a fresh API payload was captured (e.g. the basket changed
+ * after an add-to-cart). The popup, if open, re-loads so totals update live.
+ */
+export interface PayloadUpdatedMessage {
+  type: "PAYLOAD_UPDATED";
+  kind: InvoiceSource;
+}
+
 /** background -> content (isolated world): please report the latest session. */
 export interface ReadSessionMessage {
   type: "READ_SESSION";
@@ -86,6 +95,7 @@ export type RuntimeMessage =
   | GetLocalStorageMessage
   | ClearCacheMessage
   | SetBadgeMessage
+  | PayloadUpdatedMessage
   | ReadSessionMessage
   | ReadPayloadsMessage
   | ReadLocalStorageMessage;
