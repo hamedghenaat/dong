@@ -2,7 +2,7 @@
 /** Consumers import the stylesheet via `@snappdong/ui/styles.css`. */
 
 export { fa, type Strings } from "./farsi/strings.js";
-export { formatToman, toFarsiDigits } from "./formatters/money.js";
+export { formatToman, toFarsiDigits, formatQty } from "./formatters/money.js";
 export {
   Header,
   UnsupportedSite,

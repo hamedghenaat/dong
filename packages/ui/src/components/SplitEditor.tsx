@@ -7,7 +7,7 @@ import type {
   SplitResult,
 } from "@snappdong/core-application";
 import { fa } from "../farsi/strings.js";
-import { formatToman, toFarsiDigits } from "../formatters/money.js";
+import { formatToman, formatQty } from "../formatters/money.js";
 import { Header } from "./StateScreens.js";
 
 export interface SplitEditorProps {
@@ -19,6 +19,8 @@ export interface SplitEditorProps {
   onAddPerson: (name: string) => void;
   onRemovePerson: (id: string) => void;
   onSetShare: (lineId: string, personId: string, qty: number) => void;
+  onSplitLineEqually: (lineId: string) => void;
+  onSplitAllEqually: () => void;
   onSharedModeChange: (mode: SharedAllocationMode) => void;
   onBack: () => void;
 }
@@ -106,37 +108,55 @@ export function SplitEditor(props: SplitEditorProps) {
         </div>
       </div>
 
-      {people.length > 0 && (
+      {people.length === 0 ? (
+        <div className="sd-card sd-muted">{fa.split.addPeopleHint}</div>
+      ) : (
         <div className="sd-card">
+          <button
+            className="sd-btn ghost small"
+            onClick={props.onSplitAllEqually}
+            style={{ marginBottom: 8 }}
+          >
+            {fa.split.splitAllEqually}
+          </button>
           {computed.lines.map((line) => {
             const assigned = assignedFor(lineSplits, line.lineId);
             const title = line.title ?? `${fa.summary.product} #${line.productId}`;
+            // A line can be split into fractions, so a person may "have" more than
+            // a whole unit only via weights; the +/- steppers still move whole units.
+            const canInc = assigned < line.count;
             return (
               <div className="sd-line" key={line.lineId}>
                 <div className="sd-row">
                   <span className="sd-line-title">{title}</span>
                   <span className="sd-muted">
-                    {toFarsiDigits(assigned)}/{toFarsiDigits(line.count)} · {formatToman(line.payable)}
+                    {formatQty(assigned)}/{formatQty(line.count)} · {formatToman(line.payable)}
                   </span>
                 </div>
+                <button
+                  className="sd-btn ghost small"
+                  onClick={() => props.onSplitLineEqually(line.lineId)}
+                  style={{ marginBottom: 4 }}
+                >
+                  {fa.split.splitEqually}
+                </button>
                 {people.map((p) => {
                   const q = qtyFor(lineSplits, line.lineId, p.id);
-                  const canInc = assigned < line.count;
                   return (
                     <div className="sd-row" key={p.id}>
                       <span className="sd-muted">{p.name}</span>
                       <span className="sd-qty">
                         <button
                           className="sd-stepper"
-                          onClick={() => props.onSetShare(line.lineId, p.id, Math.max(0, q - 1))}
+                          onClick={() => props.onSetShare(line.lineId, p.id, Math.max(0, Math.ceil(q) - 1))}
                           disabled={q === 0}
                         >
                           −
                         </button>
-                        {toFarsiDigits(q)}
+                        {formatQty(q)}
                         <button
                           className="sd-stepper"
-                          onClick={() => props.onSetShare(line.lineId, p.id, q + 1)}
+                          onClick={() => props.onSetShare(line.lineId, p.id, Math.floor(q) + 1)}
                           disabled={!canInc}
                         >
                           +

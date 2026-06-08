@@ -22,3 +22,13 @@ export function formatToman(value: number, withUnit = true): string {
   const grouped = toFarsiDigits(groupThousands(value)).replace(/,/g, "٬");
   return withUnit ? `${grouped} ${fa.unit}` : grouped;
 }
+
+/**
+ * Format a split quantity. Whole numbers render plainly (۲); fractional shares
+ * render with up to two decimals and a Persian decimal separator (۰٫۵).
+ */
+export function formatQty(value: number): string {
+  if (Number.isInteger(value)) return toFarsiDigits(value);
+  const rounded = Math.round(value * 100) / 100;
+  return toFarsiDigits(String(rounded)).replace(".", "٫");
+}

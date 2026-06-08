@@ -1,14 +1,18 @@
 /**
  * Per-person split.
  *
- * Each grouped line's quantity can be divided among people. Any quantity left
- * over is reported as "unassigned" so the UI can show what is not yet split.
- * Shared VAT-free charges (delivery, ...) are allocated among people using a
- * selectable strategy — equal (default), proportional to each person's items, or
- * manual weights — matching the spec's shared-fee allocation modes.
+ * Each grouped line's quantity can be divided among people. A share's `qty` is a
+ * portion of the line — it need NOT be a whole number, so a single item can be
+ * split between several people (e.g. one pizza shared by two ⇒ qty 0.5 each).
+ * Any quantity left over is reported as "unassigned" so the UI can show what is
+ * not yet split. Shared VAT-free charges (delivery, ...) are allocated among
+ * people using a selectable strategy — equal (default), proportional to each
+ * person's items, or manual weights.
  *
- * Pure: integer math throughout, and the sum of all person totals plus any
- * unassigned amount always equals the computed invoice's `payableTotal`.
+ * Pure: money is integer throughout (only the share *weights* may be fractional;
+ * `allocate` turns them into exact integer parts), and the sum of all person
+ * totals plus any unassigned amount always equals the computed invoice's
+ * `payableTotal`.
  */
 
 import type { ComputedInvoice } from "./billing.js";
@@ -28,6 +32,13 @@ export interface PersonShare {
 export interface LineSplit {
   lineId: string;
   shares: PersonShare[];
+}
+
+/** Build a LineSplit that divides a whole line equally among the given people. */
+export function splitLineEqually(lineId: string, peopleIds: readonly string[], count: number): LineSplit {
+  if (peopleIds.length === 0) return { lineId, shares: [] };
+  const qty = count / peopleIds.length;
+  return { lineId, shares: peopleIds.map((personId) => ({ personId, qty })) };
 }
 
 export type SharedAllocationMode = "equal" | "proportional" | "manual";
@@ -71,13 +82,11 @@ export function computeSplit(input: SplitInput): SplitResult {
     const split = splitByLine.get(line.lineId);
     const shares = (split?.shares ?? []).filter((s) => knownIds.has(s.personId) && s.qty > 0);
     const assignedQty = sum(shares.map((s) => s.qty));
-    const cappedAssigned = Math.min(assignedQty, line.count);
-    const unassignedQty = line.count - cappedAssigned;
+    // Shares are relative weights, so over-assignment just means the whole line
+    // is divided among the assignees; the leftover (if any) stays unassigned.
+    const unassignedQty = Math.max(0, line.count - assignedQty);
 
-    // Weights: one per share (clamped so the total never exceeds the line count),
-    // plus a trailing bucket for the unassigned quantity.
-    const shareQtys = clampShares(shares.map((s) => s.qty), line.count);
-    const weights = [...shareQtys, unassignedQty];
+    const weights = [...shares.map((s) => s.qty), unassignedQty];
     const parts = allocate(line.payable, weights);
 
     shares.forEach((share, i) => {
@@ -110,16 +119,6 @@ export function computeSplit(input: SplitInput): SplitResult {
     grandTotal,
     reconciled: grandTotal === computed.payableTotal,
   };
-}
-
-/** Clamp share quantities so their sum never exceeds the available count. */
-function clampShares(qtys: number[], count: number): number[] {
-  let remaining = count;
-  return qtys.map((q) => {
-    const take = Math.max(0, Math.min(q, remaining));
-    remaining -= take;
-    return take;
-  });
 }
 
 function sharedAllocationWeights(input: SplitInput, itemsByPerson: Map<string, Money>): number[] {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeSplit } from "./split.js";
+import { computeSplit, splitLineEqually } from "./split.js";
 import type { ComputedInvoice } from "./billing.js";
 
 function computed(over: Partial<ComputedInvoice> = {}): ComputedInvoice {
@@ -78,6 +78,45 @@ describe("computeSplit", () => {
     expect(a.sharedPayable).toBe(20000); // 2/3 of 30000
     expect(s.sharedPayable).toBe(10000); // 1/3 of 30000
     expect(a.total + s.total).toBe(330000);
+  });
+
+  it("splits a single item between two people (fractional shares)", () => {
+    const result = computeSplit({
+      computed: computed(),
+      people: [ali, sara],
+      lineSplits: [
+        // L2 is a single item shared 50/50; L1 (2 items) untouched -> unassigned.
+        { lineId: "L2", shares: [{ personId: "p1", qty: 0.5 }, { personId: "p2", qty: 0.5 }] },
+      ],
+      sharedMode: "equal",
+    });
+    const a = result.people.find((p) => p.personId === "p1")!;
+    const s = result.people.find((p) => p.personId === "p2")!;
+    expect(a.itemsPayable).toBe(50000); // half of L2's 100000
+    expect(s.itemsPayable).toBe(50000);
+    expect(result.unassignedPayable).toBe(200000); // all of L1
+    expect(result.reconciled).toBe(true);
+  });
+
+  it("splits an item three ways with exact integer reconciliation", () => {
+    // L2 payable 100000 split equally among three -> 33334/33333/33333.
+    const result = computeSplit({
+      computed: computed(),
+      people: [ali, sara, { id: "p3", name: "رضا" }],
+      lineSplits: [splitLineEqually("L2", ["p1", "p2", "p3"], 1)],
+      sharedMode: "equal",
+    });
+    const parts = result.people.map((p) => p.itemsPayable).sort((a, b) => b - a);
+    expect(parts).toEqual([33334, 33333, 33333]);
+    expect(parts.reduce((x, y) => x + y, 0)).toBe(100000);
+    expect(result.reconciled).toBe(true);
+  });
+
+  it("splitLineEqually divides the whole line among the given people", () => {
+    expect(splitLineEqually("L1", ["p1", "p2"], 2)).toEqual({
+      lineId: "L1",
+      shares: [{ personId: "p1", qty: 1 }, { personId: "p2", qty: 1 }],
+    });
   });
 
   it("honors manual shared weights", () => {

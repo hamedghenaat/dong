@@ -72,6 +72,8 @@ export function App() {
           onAddPerson={s.addPerson}
           onRemovePerson={s.removePerson}
           onSetShare={s.setShare}
+          onSplitLineEqually={s.splitLineEqually}
+          onSplitAllEqually={s.splitAllEqually}
           onSharedModeChange={s.setSharedMode}
           onBack={s.backToSummary}
         />

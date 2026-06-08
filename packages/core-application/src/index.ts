@@ -18,7 +18,7 @@ export {
 } from "./services/local-data.js";
 
 // Re-export the pure split engine so the UI imports splitting from one place.
-export { computeSplit } from "@snappdong/core-domain";
+export { computeSplit, splitLineEqually } from "@snappdong/core-domain";
 export type {
   Person,
   LineSplit,

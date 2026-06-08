@@ -9,6 +9,7 @@ import {
   loadInvoice,
   loadReorders,
   computeSplit,
+  splitLineEqually as buildEqualLineSplit,
   LocalDataService,
   type LoadInvoiceDeps,
   type ComputedInvoice,
@@ -83,6 +84,8 @@ interface PopupState {
   addPerson: (name: string) => void;
   removePerson: (id: string) => void;
   setShare: (lineId: string, personId: string, qty: number) => void;
+  splitLineEqually: (lineId: string) => void;
+  splitAllEqually: () => void;
   setSharedMode: (mode: SharedAllocationMode) => void;
 }
 
@@ -154,6 +157,9 @@ export const usePopupStore = create<PopupState>((set, get) => ({
           sharedMode: prefs.sharedMode,
         };
         set({ ...base, splitResult: recompute(base) });
+        // Reflect the actual item count on the toolbar badge (covers the local
+        // basket + pending order detail, which the page-hook can't badge).
+        void setBadgeForActiveTab(itemCount(result.computed));
         break;
       }
       case "unsupported-site":
@@ -269,6 +275,23 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     set((s) => ({ lineSplits, splitResult: recompute({ ...s, lineSplits }) }));
   },
 
+  splitLineEqually(lineId) {
+    const { people, computed } = get();
+    const line = computed?.lines.find((l) => l.lineId === lineId);
+    if (!line || people.length === 0) return;
+    const equal = buildEqualLineSplit(lineId, people.map((p) => p.id), line.count);
+    const lineSplits = [...get().lineSplits.filter((ls) => ls.lineId !== lineId), equal];
+    set((s) => ({ lineSplits, splitResult: recompute({ ...s, lineSplits }) }));
+  },
+
+  splitAllEqually() {
+    const { people, computed } = get();
+    if (!computed || people.length === 0) return;
+    const ids = people.map((p) => p.id);
+    const lineSplits = computed.lines.map((l) => buildEqualLineSplit(l.lineId, ids, l.count));
+    set((s) => ({ lineSplits, splitResult: recompute({ ...s, lineSplits }) }));
+  },
+
   setSharedMode(mode) {
     set((s) => ({ sharedMode: mode, splitResult: recompute({ ...s, sharedMode: mode }) }));
   },
@@ -290,6 +313,25 @@ function upsertShare(lineSplits: LineSplit[], lineId: string, personId: string, 
     line.shares.push({ personId, qty });
   }
   return next.filter((ls) => ls.shares.length > 0);
+}
+
+/** Total number of physical items across all lines, formatted for the badge. */
+function itemCount(computed: ComputedInvoice): string {
+  const items = computed.lines.reduce((acc, l) => acc + (Number(l.count) || 0), 0);
+  if (items <= 0) return "";
+  return items > 99 ? "99+" : String(items);
+}
+
+/** Set the toolbar badge for the active tab (popup has no sender.tab in SET_BADGE). */
+async function setBadgeForActiveTab(text: string): Promise<void> {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id === undefined) return;
+    await chrome.action.setBadgeBackgroundColor({ color: "#e6123d", tabId: tab.id });
+    await chrome.action.setBadgeText({ tabId: tab.id, text });
+  } catch {
+    /* badge is best-effort */
+  }
 }
 
 function reloadTab(tabId: number): Promise<void> {

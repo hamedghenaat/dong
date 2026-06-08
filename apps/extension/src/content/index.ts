@@ -101,8 +101,15 @@ function updateBadge(kind: InvoiceSource, payload: unknown): void {
       const items = products.reduce((acc, p) => acc + (Number(p?.count) || 0), 0);
       if (items > 0) text = items > 99 ? "99+" : String(items);
     } else if (kind === "pending") {
-      const orders: any[] = data?.orders ?? [];
-      if (orders.length > 0) text = "•";
+      // getOrderDetailData carries top-level products (real item count); the
+      // userPendingOrders list only tells us an order exists (show a dot).
+      const detailProducts: any[] = (payload as { products?: any[] })?.products ?? [];
+      if (detailProducts.length > 0) {
+        const items = detailProducts.reduce((acc, p) => acc + (Number(p?.quantity) || 0), 0);
+        if (items > 0) text = items > 99 ? "99+" : String(items);
+      } else if ((data?.orders ?? []).length > 0) {
+        text = "•";
+      }
     } else {
       return; // reorder history doesn't badge
     }
