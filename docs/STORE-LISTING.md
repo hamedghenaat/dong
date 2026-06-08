@@ -3,12 +3,17 @@
 ## 1. Build & package
 ```bash
 npm install
-npm run icons -C apps/extension   # or replace src/assets/icon-*.png with real art
-npm test && npm typecheck        # green before shipping
-npm build                         # outputs apps/extension/dist
-cd apps/extension/dist && zip -r ../../../snappdong.zip .   # manifest.json at zip root
+npm run icons --workspace @snappdong/extension   # or replace src/assets/icon-*.png with real art
+npm test && npm run typecheck                     # green before shipping
+npm run build                                     # outputs apps/extension/dist
+( cd apps/extension/dist && zip -r ../../../snappdong.zip . )   # manifest.json at zip root
 ```
-Verify the zip has `manifest.json` at its root (not nested in a folder).
+Verify the zip has `manifest.json` at its root (not nested in a folder):
+`unzip -l snappdong.zip | grep manifest.json` should show `manifest.json`, not
+`dist/manifest.json`.
+
+Bump the version in `apps/extension/package.json` before each upload — the store
+rejects a re-upload of an already-published version.
 
 ## 2. Assets to prepare
 - **Icons**: 16 / 32 / 48 / 128 px (placeholders are generated; supply real art).
