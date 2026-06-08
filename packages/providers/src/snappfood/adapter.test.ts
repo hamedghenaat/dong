@@ -156,6 +156,27 @@ describe("adaptPending (sample #5)", () => {
   it("signals empty when there is no active pending order", () => {
     expect(adaptPending(pendingEmptySample)).toEqual({ kind: "empty", source: "pending" });
   });
+
+  it("tolerates a live pending order with no top-level totalPrice", () => {
+    const raw = {
+      status: true,
+      data: {
+        orders: [
+          {
+            orderId: 7,
+            vendorTitle: "Sample Vendor",
+            // no totalPrice — live pending orders don't carry it
+            vatAmount: 10000,
+            products: [{ id: 9, count: 1, title: "p", price: 100000, vat: 10 }],
+          },
+        ],
+      },
+    };
+    const result = adaptPending(raw);
+    if (result.kind !== "snapshot") throw new Error("expected snapshot");
+    expect(result.snapshot.reportedTotal).toBeUndefined();
+    expect(result.snapshot.lines).toHaveLength(1);
+  });
 });
 
 describe("snappfoodProvider", () => {

@@ -133,7 +133,9 @@ const reorderOrder = z
     orderId: z.number().optional(),
     orderCode: z.string().optional(),
     vendorTitle: z.string().optional(),
-    totalPrice: z.number(),
+    // Reorder-history orders carry a top-level totalPrice; live *pending* orders
+    // (same array shape) may not. Keep it optional and reconcile when present.
+    totalPrice: optNum,
     vatAmount: optNum,
     subTotalDiscount: optNum,
     couponDiscountAmount: optNum,

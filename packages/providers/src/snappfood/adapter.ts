@@ -214,7 +214,7 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
       ...(order.vatAmount !== undefined ? { vatTotal: order.vatAmount } : {}),
       ...(order.couponDiscountAmount !== undefined ? { couponDiscountTotal: order.couponDiscountAmount } : {}),
     },
-    reportedTotal: order.totalPrice,
+    ...(order.totalPrice !== undefined ? { reportedTotal: order.totalPrice } : {}),
   };
 }
 
