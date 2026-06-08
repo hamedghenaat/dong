@@ -24,6 +24,7 @@ import {
   adaptReorderList,
   adaptLocalBasket,
   parsePendingOrder,
+  parsePendingOrders,
 } from "./adapter.js";
 import { parseLocalBasket } from "./local-basket.js";
 
@@ -176,6 +177,10 @@ export const snappfoodProvider: Provider = {
 
   parsePendingOrder(raw: unknown): PendingOrderRef | null {
     return parsePendingOrder(raw);
+  },
+
+  parsePendingOrders(raw: unknown): PendingOrderRef[] {
+    return parsePendingOrders(raw);
   },
 
   adaptOrderDetail(raw: unknown): AdaptResult {

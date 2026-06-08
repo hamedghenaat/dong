@@ -21,6 +21,7 @@ export {
   adaptPending,
   adaptOrderDetail,
   parsePendingOrder,
+  parsePendingOrders,
   adaptReorder,
   adaptReorderList,
   adaptLocalBasket,

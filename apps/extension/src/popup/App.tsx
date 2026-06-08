@@ -10,6 +10,7 @@ import {
   SplitEditor,
   ReorderList,
   Header,
+  fa,
 } from "@snappdong/ui";
 import { usePopupStore } from "./state.js";
 
@@ -57,6 +58,20 @@ export function App() {
       );
     case "error":
       return <Shell><ErrorScreen message={s.errorMessage ?? ""} onRetry={() => void s.reload()} /></Shell>;
+    case "pending-list":
+      return (
+        <ReorderList
+          orders={s.pendingOrders}
+          hasMore={false}
+          loadingMore={false}
+          paginated={false}
+          title={fa.pending.title}
+          subtitle={fa.pending.subtitle}
+          onSelect={(i) => void s.selectPendingOrder(i)}
+          onLoadMore={() => undefined}
+          onBack={() => void s.reload()}
+        />
+      );
     case "reorder-list":
       return (
         <ReorderList

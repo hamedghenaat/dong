@@ -15,6 +15,7 @@ import {
   type ComputedInvoice,
   type InvoiceSnapshot,
   type ReorderEntry,
+  type OrderEntry,
   type Person,
   type LineSplit,
   type SharedAllocationMode,
@@ -40,6 +41,7 @@ export type PopupStatus =
   | "loading"
   | "snapshot-ready"
   | "no-active-order"
+  | "pending-list"
   | "reorder-list"
   | "split-editing"
   | "error";
@@ -67,6 +69,8 @@ interface PopupState {
   sharedMode: SharedAllocationMode;
   splitResult?: SplitResult;
 
+  pendingOrders: OrderEntry[];
+
   reorders: ReorderEntry[];
   reorderPage: number;
   reorderHasMore: boolean;
@@ -79,6 +83,7 @@ interface PopupState {
   showReorders: () => Promise<void>;
   loadMoreReorders: () => Promise<void>;
   selectReorder: (index: number) => Promise<void>;
+  selectPendingOrder: (index: number) => Promise<void>;
   backFromReorders: () => void;
   startSplit: () => void;
   backToSummary: () => void;
@@ -105,6 +110,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
   people: [],
   lineSplits: [],
   sharedMode: "equal",
+  pendingOrders: [],
   reorders: [],
   reorderPage: 0,
   reorderHasMore: false,
@@ -163,6 +169,12 @@ export const usePopupStore = create<PopupState>((set, get) => ({
         void setBadgeForActiveTab(itemCount(result.computed));
         break;
       }
+      case "multiple-pending": {
+        const items = result.orders.reduce((acc, o) => acc + o.computed.lines.reduce((a, l) => a + l.count, 0), 0);
+        set({ status: "pending-list", pendingOrders: result.orders });
+        void setBadgeForActiveTab(items > 0 ? (items > 99 ? "99+" : String(items)) : "");
+        break;
+      }
       case "unsupported-site":
         set({ status: "unsupported-site" });
         break;
@@ -182,7 +194,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     // Only auto-refresh the live-basket views, so we don't yank the user out of
     // an in-progress split or the reorder picker when a new payload arrives.
     const st = get().status;
-    if (st === "snapshot-ready" || st === "no-active-order") void get().reload();
+    if (st === "snapshot-ready" || st === "no-active-order" || st === "pending-list") void get().reload();
   },
 
   async showReorders() {
@@ -241,6 +253,23 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     const base = {
       status: "snapshot-ready" as const,
       source: "reorder" as const,
+      snapshot: entry.snapshot,
+      computed: entry.computed,
+      people,
+      lineSplits: [],
+      sharedMode: prefs.sharedMode,
+    };
+    set({ ...base, splitResult: recompute(base) });
+  },
+
+  async selectPendingOrder(index) {
+    const entry = get().pendingOrders[index];
+    if (!entry) return;
+    const prefs = await localData.getPreferences();
+    const people = await localData.getPeople();
+    const base = {
+      status: "snapshot-ready" as const,
+      source: "pending" as const,
       snapshot: entry.snapshot,
       computed: entry.computed,
       people,

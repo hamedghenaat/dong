@@ -216,6 +216,8 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
       ...(order.couponDiscountAmount !== undefined ? { couponDiscountTotal: order.couponDiscountAmount } : {}),
     },
     ...(order.totalPrice !== undefined ? { reportedTotal: order.totalPrice } : {}),
+    ...(order.orderId !== undefined ? { orderId: order.orderId } : {}),
+    ...(order.orderCode ? { orderCode: order.orderCode } : {}),
   };
 }
 
@@ -319,16 +321,25 @@ function looksLikeOrderDetail(raw: unknown): boolean {
   return typeof raw === "object" && raw !== null && "products" in raw && "prices" in raw;
 }
 
-/** Read the active (not-yet-delivered) order's identity from the pending list. */
-export function parsePendingOrder(raw: unknown): PendingOrderRef | null {
-  const orders = pendingOrdersResponseSchema.parse(raw).data.orders ?? [];
-  const active = orders.find((o) => o.isDelivered !== true) ?? orders[0];
-  if (!active) return null;
-  const ref: PendingOrderRef = { orderId: active.orderId };
-  if (active.code) ref.orderCode = active.code;
-  if (active.vendorCode) ref.vendorCode = active.vendorCode;
-  if (active.vendor) ref.vendorName = active.vendor;
+function toPendingRef(o: { orderId: number; code?: string; vendorCode?: string; vendor?: string }): PendingOrderRef {
+  const ref: PendingOrderRef = { orderId: o.orderId };
+  if (o.code) ref.orderCode = o.code;
+  if (o.vendorCode) ref.vendorCode = o.vendorCode;
+  if (o.vendor) ref.vendorName = o.vendor;
   return ref;
+}
+
+/** Read ALL active (not-yet-delivered) orders from the pending list. */
+export function parsePendingOrders(raw: unknown): PendingOrderRef[] {
+  const orders = pendingOrdersResponseSchema.parse(raw).data.orders ?? [];
+  const active = orders.filter((o) => o.isDelivered !== true);
+  // If none are explicitly active but orders exist, treat them all as active.
+  return (active.length > 0 ? active : orders).map(toPendingRef);
+}
+
+/** Read the first active order's identity from the pending list, or null. */
+export function parsePendingOrder(raw: unknown): PendingOrderRef | null {
+  return parsePendingOrders(raw)[0] ?? null;
 }
 
 /**
@@ -390,6 +401,8 @@ export function adaptOrderDetail(raw: unknown): AdaptResult {
       ...(prices?.couponDiscountAmount !== undefined ? { couponDiscountTotal: prices.couponDiscountAmount } : {}),
     },
     ...(prices?.totalPrice !== undefined ? { reportedTotal: prices.totalPrice } : {}),
+    ...(detail.order?.orderId !== undefined ? { orderId: detail.order.orderId } : {}),
+    ...(detail.order?.orderCode ? { orderCode: detail.order.orderCode } : {}),
   };
   return { kind: "snapshot", snapshot };
 }

@@ -8,7 +8,7 @@ export type {
   KeyValueStore,
   ProviderResolver,
 } from "./ports.js";
-export { loadInvoice, type LoadInvoiceDeps, type LoadInvoiceResult } from "./use-cases/load-invoice.js";
+export { loadInvoice, type LoadInvoiceDeps, type LoadInvoiceResult, type OrderEntry } from "./use-cases/load-invoice.js";
 export { loadReorders, type LoadReordersResult, type ReorderEntry } from "./use-cases/load-reorders.js";
 export {
   LocalDataService,

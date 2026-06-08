@@ -101,6 +101,37 @@ describe("loadInvoice", () => {
     expect(result.computed.reconciled).toBe(true);
   });
 
+  it("returns multiple-pending when there is more than one active order", async () => {
+    const pendingTwo = {
+      status: true,
+      data: {
+        orders: [
+          { orderId: 1, code: "aaa", vendor: "V1", isDelivered: false },
+          { orderId: 2, code: "bbb", vendor: "V2", isDelivered: false },
+        ],
+      },
+    };
+    const detailFor = (code: string) => ({
+      order: { orderId: code === "aaa" ? 1 : 2, orderCode: code },
+      vendor: { name: code === "aaa" ? "V1" : "V2" },
+      prices: { totalPrice: 100000, vatAmount: 0 },
+      products: [{ productVariationId: 9, title: "p", price: 100000, quantity: 1, productDiscount: 0 }],
+    });
+    const executor: RequestExecutor = {
+      execute: async (spec) => {
+        if (spec.url.includes("userPendingOrders")) return pendingTwo;
+        if (spec.url.includes("orderCode=aaa")) return detailFor("aaa");
+        if (spec.url.includes("orderCode=bbb")) return detailFor("bbb");
+        return { status: true, data: { basket: { prices: [], products: [] } } };
+      },
+    };
+    const result = await loadInvoice(depsWith(executor), "https://snappfood.ir/orders/");
+    expect(result.status).toBe("multiple-pending");
+    if (result.status !== "multiple-pending") return;
+    expect(result.orders).toHaveLength(2);
+    expect(result.orders.map((o) => o.snapshot.orderCode).sort()).toEqual(["aaa", "bbb"]);
+  });
+
   it("resolves an active pending order via its detail (pending list -> getOrderDetailData)", async () => {
     const executor: RequestExecutor = {
       execute: async (spec) => {

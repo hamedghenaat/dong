@@ -149,6 +149,8 @@ export interface Provider {
    * there is no active order. Optional.
    */
   parsePendingOrder?(raw: unknown): PendingOrderRef | null;
+  /** Parse ALL active (in-progress) orders from the pending list. Optional. */
+  parsePendingOrders?(raw: unknown): PendingOrderRef[];
   /** Adapt a full order-detail response into a snapshot. Optional. */
   adaptOrderDetail?(raw: unknown): AdaptResult;
   /** Adapt a reorder/history response into a list of past-order snapshots. */

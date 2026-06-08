@@ -7,6 +7,7 @@ import {
   adaptPending,
   adaptOrderDetail,
   parsePendingOrder,
+  parsePendingOrders,
   adaptLocalBasket,
 } from "./adapter.js";
 import { snappfoodProvider } from "./provider.js";
@@ -195,6 +196,21 @@ describe("parsePendingOrder", () => {
     expect(parsePendingOrder(pendingEmptySample)).toBeNull();
   });
 
+  it("parsePendingOrders returns every active order", () => {
+    const raw = {
+      status: true,
+      data: {
+        orders: [
+          { orderId: 1, code: "a", isDelivered: false },
+          { orderId: 2, code: "b", isDelivered: false },
+          { orderId: 3, code: "c", isDelivered: true },
+        ],
+      },
+    };
+    expect(parsePendingOrders(raw).map((r) => r.orderId)).toEqual([1, 2]);
+    expect(parsePendingOrders(pendingEmptySample)).toEqual([]);
+  });
+
   it("skips a delivered order", () => {
     const raw = { status: true, data: { orders: [{ orderId: 1, code: "x", isDelivered: true }] } };
     // the only order is delivered -> falls back to it (still returned), but a
@@ -231,6 +247,13 @@ describe("adaptOrderDetail (getOrderDetailData)", () => {
     expect(computed.vatTotal).toBe(41063);
     expect(computed.payableTotal).toBe(451700);
     expect(computed.reconciled).toBe(true);
+  });
+
+  it("tags the snapshot with the order id and code", () => {
+    const result = adaptOrderDetail(orderDetailSample);
+    if (result.kind !== "snapshot") throw new Error("expected snapshot");
+    expect(result.snapshot.orderId).toBe(900000001);
+    expect(result.snapshot.orderCode).toBe("smplcode");
   });
 
   it("signals empty when the order detail has no products", () => {

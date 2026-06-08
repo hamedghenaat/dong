@@ -10,6 +10,7 @@
  */
 
 import { computeInvoice, type ComputedInvoice, type InvoiceSnapshot } from "@snappdong/core-domain";
+import type { Provider, SessionContext } from "@snappdong/providers";
 import type { LoadInvoiceDeps } from "./load-invoice.js";
 
 export interface ReorderEntry {
@@ -53,14 +54,36 @@ export async function loadReorders(
       // No history at all on the first page; on later pages, just "no more".
       return page === 0 ? { status: "empty" } : { status: "ready", orders: [], page, hasMore: false };
     }
+    // Previous-orders must exclude orders that are still active (in progress):
+    // those belong to the "current order(s)" view, not history.
+    const activeIds = await activeOrderIds(provider, deps, ctx);
+    const orders = snapshots
+      .filter((s) => !activeIds.has(String(s.orderId ?? "")))
+      .map((snapshot) => ({ snapshot, computed: computeInvoice(snapshot) }));
     return {
       status: "ready",
-      orders: snapshots.map((snapshot) => ({ snapshot, computed: computeInvoice(snapshot) })),
+      orders,
       page,
+      // hasMore reflects the server page (a full page may be fully filtered).
       hasMore: snapshots.length > 0,
     };
   } catch (err) {
     return { status: "error", message: errorMessage(err) };
+  }
+}
+
+/** Order ids that are currently active (in-progress), to exclude from history. */
+async function activeOrderIds(
+  provider: Provider,
+  deps: LoadInvoiceDeps,
+  ctx: SessionContext,
+): Promise<Set<string>> {
+  if (!provider.parsePendingOrders) return new Set();
+  try {
+    const raw = await deps.executor.execute(provider.pendingRequest(ctx));
+    return new Set(provider.parsePendingOrders(raw).map((r) => String(r.orderId)));
+  } catch {
+    return new Set(); // if we can't tell, don't hide anything
   }
 }
 

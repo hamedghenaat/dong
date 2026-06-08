@@ -92,4 +92,7 @@ export interface InvoiceSnapshot {
   aggregates: InvoiceAggregates;
   /** Provider's stated final payable total, used for reconciliation when present. */
   reportedTotal?: Money;
+  /** Order identity (reorder/pending snapshots). Used to de-dupe active vs history. */
+  orderId?: number | string;
+  orderCode?: string;
 }

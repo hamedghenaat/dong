@@ -16,6 +16,9 @@ export function ReorderList({
   onSelect,
   onLoadMore,
   onBack,
+  title = fa.reorder.title,
+  subtitle = fa.reorder.subtitle,
+  paginated = true,
 }: {
   orders: ReorderEntry[];
   hasMore: boolean;
@@ -23,9 +26,14 @@ export function ReorderList({
   onSelect: (index: number) => void;
   onLoadMore: () => void;
   onBack: () => void;
+  /** Heading + helper text; defaults to the reorder/history wording. */
+  title?: string;
+  subtitle?: string;
+  /** When false (e.g. the active-orders picker) the infinite-scroll footer is hidden. */
+  paginated?: boolean;
 }) {
   function handleScroll(e: UIEvent<HTMLDivElement>) {
-    if (!hasMore || loadingMore) return;
+    if (!paginated || !hasMore || loadingMore) return;
     const el = e.currentTarget;
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) onLoadMore();
   }
@@ -35,10 +43,10 @@ export function ReorderList({
       <Header />
       <div className="sd-card">
         <div className="sd-row">
-          <strong>{fa.reorder.title}</strong>
+          <strong>{title}</strong>
         </div>
         <p className="sd-muted" style={{ margin: "4px 0 0" }}>
-          {fa.reorder.subtitle}
+          {subtitle}
         </p>
       </div>
 
@@ -57,9 +65,11 @@ export function ReorderList({
             </div>
           </button>
         ))}
-        <div className="sd-reorder-foot sd-muted">
-          {loadingMore ? fa.reorder.loadingMore : hasMore ? "" : fa.reorder.noMore}
-        </div>
+        {paginated && (
+          <div className="sd-reorder-foot sd-muted">
+            {loadingMore ? fa.reorder.loadingMore : hasMore ? "" : fa.reorder.noMore}
+          </div>
+        )}
       </div>
 
       <button className="sd-btn secondary" onClick={onBack}>
