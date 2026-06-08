@@ -177,6 +177,14 @@ describe("adaptPending (sample #5)", () => {
     expect(result.snapshot.reportedTotal).toBeUndefined();
     expect(result.snapshot.lines).toHaveLength(1);
   });
+
+  it("signals empty when the pending order has no line items", () => {
+    const raw = {
+      status: true,
+      data: { orders: [{ orderId: 7, vendorTitle: "Sample Vendor", products: [] }] },
+    };
+    expect(adaptPending(raw)).toEqual({ kind: "empty", source: "pending" });
+  });
 });
 
 describe("snappfoodProvider", () => {

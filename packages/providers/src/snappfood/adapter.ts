@@ -305,6 +305,9 @@ export function adaptLocalBasket(basket: LocalBasket, vendor?: VendorInfo): Adap
 
 export function adaptPending(raw: unknown): AdaptResult {
   const orders = pendingOrdersResponseSchema.parse(raw).data.orders ?? [];
-  if (orders.length === 0) return { kind: "empty", source: "pending" };
-  return { kind: "snapshot", snapshot: adaptOrder(orders[0]!, "pending") };
+  const order = orders[0];
+  // No order, or an order with no line items (nothing to compute a per-item
+  // invoice from) → surface an empty state rather than an empty template.
+  if (!order || (order.products ?? []).length === 0) return { kind: "empty", source: "pending" };
+  return { kind: "snapshot", snapshot: adaptOrder(order, "pending") };
 }
