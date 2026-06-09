@@ -45,6 +45,32 @@ body,
   padding: var(--sd-pad);
 }
 
+/* Popped-out standalone window: center the UI like a webpage. */
+html.dd-popout,
+html.dd-popout body {
+  min-height: 100vh;
+  background: var(--sd-page);
+}
+
+html.dd-popout body {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 20px 12px;
+}
+
+html.dd-popout .sd-root {
+  width: 420px;
+  max-width: 100%;
+  min-height: auto;
+  margin: 0 auto;
+  padding: 18px;
+  background: var(--sd-bg);
+  border: 1px solid var(--sd-border);
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(46, 50, 43, 0.1);
+}
+
 .sd-header {
   display: flex;
   align-items: center;

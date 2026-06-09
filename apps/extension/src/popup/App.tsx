@@ -145,7 +145,7 @@ function isPoppedOut(): boolean {
 function popOut(): void {
   try {
     const url = chrome.runtime.getURL("src/popup/index.html?popout=1");
-    void chrome.windows.create({ url, type: "popup", width: 400, height: 640 });
+    void chrome.windows.create({ url, type: "popup", width: 480, height: 720 });
     window.close();
   } catch {
     /* ignore */
