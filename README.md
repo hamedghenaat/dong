@@ -1,4 +1,4 @@
-# اسنپ‌دنگ — Snappdong
+# دَنگی دُنگ — Dangi Dong 🍉
 
 A privacy-first Chrome (Manifest V3) extension for **snappfood.ir** that computes
 the **true final payable amount per item** in your basket or pending order — after

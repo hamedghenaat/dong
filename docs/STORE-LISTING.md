@@ -29,7 +29,7 @@ rejects a re-upload of an already-published version.
 ## 4. Create the item & upload
 - Click **New item**, upload `snappdong.zip`.
 - **Listing**:
-  - Name: `اسنپ‌دنگ | Snappdong`
+  - Name: `دَنگی دُنگ | Dangi Dong`
   - Summary (Farsi): «محاسبهٔ مبلغ نهایی هر آیتم و تقسیم صورتحساب در اسنپ‌فود».
   - Description: explain per-item final price, VAT-after-discount, coupon
     allocation, and people-splitting; emphasize local-only/no-backend privacy.

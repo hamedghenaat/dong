@@ -1,6 +1,6 @@
-# Contributing to Snappdong
+# Contributing to Dangi Dong
 
-Thanks for your interest in improving Snappdong. This guide explains how the code
+Thanks for your interest in improving Dangi Dong. This guide explains how the code
 is organized and how to work in it.
 
 ## Principles

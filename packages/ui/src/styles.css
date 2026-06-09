@@ -1,13 +1,16 @@
-/* Snappdong popup styles — RTL, Farsi-first, compact for a 360px popup. */
+/* Dangi Dong popup styles — RTL, Farsi-first, compact for a 360px popup.
+   Palette: watermelon — #bb5050 flesh, #d99ca0 rose, #edefe5 cream,
+   #9ab77d light green, #5e795b deep green. */
 
 :root {
   --sd-bg: #ffffff;
-  --sd-fg: #1f2430;
-  --sd-muted: #6b7280;
-  --sd-border: #e6e8ec;
-  --sd-accent: #e7330b; /* SnappFood red */
-  --sd-accent-weak: #fdece8;
-  --sd-good: #0f9d58;
+  --sd-page: #edefe5; /* cream */
+  --sd-fg: #2c322b;
+  --sd-muted: #7a8473;
+  --sd-border: #e1e3d6;
+  --sd-accent: #bb5050; /* watermelon flesh */
+  --sd-accent-weak: #f1e2e3; /* pale rose */
+  --sd-good: #5e795b; /* deep green */
   --sd-warn: #b8860b;
   --sd-radius: 12px;
   --sd-pad: 12px;
@@ -23,7 +26,7 @@ body,
   direction: rtl;
   font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
   color: var(--sd-fg);
-  background: var(--sd-bg);
+  background: var(--sd-page);
   font-size: 13px;
   line-height: 1.7;
 }
@@ -56,6 +59,7 @@ body,
   border-radius: var(--sd-radius);
   padding: var(--sd-pad);
   margin-bottom: 10px;
+  background: var(--sd-bg);
 }
 
 .sd-row {
@@ -217,7 +221,7 @@ body,
 }
 
 .sd-note.good {
-  background: #eafaf0;
+  background: #eaf0e2;
   color: var(--sd-good);
 }
 

@@ -6,7 +6,7 @@ export function Header() {
   return (
     <header className="sd-header">
       <span aria-hidden style={{ fontSize: 18 }}>
-        🧾
+        🍉
       </span>
       <div>
         <h1>{fa.appName}</h1>

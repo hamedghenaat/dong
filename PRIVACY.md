@@ -1,8 +1,8 @@
-# Privacy Policy — Snappdong (اسنپ‌دنگ)
+# Privacy Policy — Dangi Dong (دَنگی دُنگ)
 
 _Last updated: 2026-06-05_
 
-Snappdong is a privacy-first browser extension. It helps you understand the final
+Dangi Dong is a privacy-first browser extension. It helps you understand the final
 payable amount of each item in your SnappFood (snappfood.ir) basket or pending
 order and split it between people.
 

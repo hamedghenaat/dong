@@ -364,7 +364,7 @@ async function setBadgeForActiveTab(text: string): Promise<void> {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id === undefined) return;
-    await chrome.action.setBadgeBackgroundColor({ color: "#e6123d", tabId: tab.id });
+    await chrome.action.setBadgeBackgroundColor({ color: "#bb5050", tabId: tab.id });
     await chrome.action.setBadgeText({ tabId: tab.id, text });
   } catch {
     /* badge is best-effort */

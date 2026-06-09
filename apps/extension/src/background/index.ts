@@ -81,7 +81,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
     case "SET_BADGE": {
       const tabId = sender.tab?.id;
       if (tabId !== undefined) {
-        void chrome.action.setBadgeBackgroundColor({ color: "#e6123d", tabId });
+        void chrome.action.setBadgeBackgroundColor({ color: "#bb5050", tabId });
         void chrome.action.setBadgeText({ tabId, text: message.text });
       }
       return false;
