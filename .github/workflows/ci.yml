@@ -9,9 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  # Test + build on every branch and PR.
-  test-build:
-    name: Test & Build
+  # Stage 1 — typecheck + unit tests (every branch and PR).
+  test:
+    name: Test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +30,22 @@ jobs:
       - name: Test
         run: npm test
 
+  # Stage 2 — build + package the extension (after tests pass).
+  build:
+    name: Build
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Build extension
         run: npm run build
 
@@ -45,31 +61,18 @@ jobs:
           path: dangi-dong.zip
           if-no-files-found: error
 
-  # Deploy to the Chrome Web Store — only on the `prod` branch.
+  # Stage 3 — deploy to the Chrome Web Store (only on the `prod` branch).
   deploy:
     name: Deploy to Chrome Web Store
-    needs: test-build
+    needs: build
     if: github.ref == 'refs/heads/prod'
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - name: Download extension artifact
+        uses: actions/download-artifact@v4
         with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build extension
-        run: npm run build
-
-      - name: Package extension
-        run: |
-          cd apps/extension/dist
-          zip -r ../../../dangi-dong.zip .
+          name: dangi-dong-extension
 
       - name: Upload & publish to Chrome Web Store
         uses: mnao305/chrome-extension-upload@v5.0.0
