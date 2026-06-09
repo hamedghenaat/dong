@@ -8,6 +8,8 @@ export {
   ChromeCapturedPayloadProvider,
   ChromePageLocalStorageReader,
   getActiveTabUrl,
+  getTargetTab,
+  getTargetTabId,
   clearBackgroundCache,
 } from "./chrome-gateway.js";
 export {

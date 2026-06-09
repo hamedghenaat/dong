@@ -85,15 +85,23 @@ window.addEventListener("message", (event: MessageEvent) => {
   if (data?.source === "snappdong-payload" && data.kind && data.payload !== undefined) {
     payloads[data.kind] = data.payload;
     updateBadge(data.kind, data.payload);
-    // Tell the popup (if open) to re-load so totals/items update live after an
-    // add-to-cart. Best-effort: no receiver when the popup is closed.
-    try {
-      chrome.runtime.sendMessage({ type: "PAYLOAD_UPDATED", kind: data.kind }, () => void chrome.runtime.lastError);
-    } catch {
-      /* ignore */
-    }
+    notifyPayloadUpdated(data.kind);
+  }
+
+  // Frontend basket (localStorage) changed without an API call — refresh live.
+  if (data?.source === "snappdong-localbasket") {
+    notifyPayloadUpdated("basket");
   }
 });
+
+/** Tell the popup (if open) that fresh data is available, so it re-loads live. */
+function notifyPayloadUpdated(kind: InvoiceSource): void {
+  try {
+    chrome.runtime.sendMessage({ type: "PAYLOAD_UPDATED", kind }, () => void chrome.runtime.lastError);
+  } catch {
+    /* no receiver when the popup is closed */
+  }
+}
 
 /**
  * Reflect an active basket/order on the toolbar badge. We only badge live items

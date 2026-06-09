@@ -42,15 +42,23 @@ export function InvoiceSummary({
   computed,
   onStartSplit,
   onShowReorders,
+  onBack,
 }: {
   computed: ComputedInvoice;
   onStartSplit: () => void;
   onShowReorders?: () => void;
+  /** When set, shows a back button (e.g. returning from a past/active-order view). */
+  onBack?: () => void;
 }) {
   const approximate = computed.lines.some((l) => l.approximate);
   return (
     <div className="sd-root">
       <Header />
+      {onBack && (
+        <button className="sd-btn ghost small" onClick={onBack} style={{ marginBottom: 8 }}>
+          ← {fa.back}
+        </button>
+      )}
       <div className="sd-card">
         <div className="sd-row">
           <strong>{fa.summary.title}</strong>
@@ -96,7 +104,7 @@ export function InvoiceSummary({
         {approximate && <div className="sd-note warn">{fa.summary.approximateNote}</div>}
       </div>
 
-      <button className="sd-btn" onClick={onStartSplit}>
+      <button className="sd-btn split" onClick={onStartSplit}>
         {fa.split.startSplit}
       </button>
       {onShowReorders && (

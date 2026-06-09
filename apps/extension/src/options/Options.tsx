@@ -13,7 +13,6 @@ const localData = new LocalDataService(new ChromeKeyValueStore());
 const MODES: { id: SharedAllocationMode; label: string }[] = [
   { id: "equal", label: fa.split.modeEqual },
   { id: "proportional", label: fa.split.modeProportional },
-  { id: "manual", label: fa.split.modeManual },
 ];
 
 export function Options() {

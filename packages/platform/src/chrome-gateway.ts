@@ -51,10 +51,35 @@ export class ChromePageLocalStorageReader implements PageLocalStorageReader {
   }
 }
 
-/** URL of the active tab, used to resolve the provider. */
+const SNAPPFOOD_RE = /:\/\/(www\.)?snappfood\.ir\//;
+
+/**
+ * The SnappFood tab the popup operates on. Works whether the popup is docked
+ * (its window is the browser window) or popped out into its own window (where
+ * `currentWindow` would be the popup window, not the SnappFood tab).
+ */
+export async function getTargetTab(): Promise<chrome.tabs.Tab | undefined> {
+  const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (active?.url && SNAPPFOOD_RE.test(active.url)) return active;
+  // Popped-out (or focus elsewhere): find a SnappFood tab directly. Needs the
+  // granted host permission; falls back to the active tab otherwise.
+  try {
+    const sf = await chrome.tabs.query({ url: ["*://snappfood.ir/*", "*://www.snappfood.ir/*"] });
+    const best = sf.find((t) => t.active) ?? sf[0];
+    if (best) return best;
+  } catch {
+    /* host permission not granted yet */
+  }
+  return active;
+}
+
+export async function getTargetTabId(): Promise<number | undefined> {
+  return (await getTargetTab())?.id;
+}
+
+/** URL of the SnappFood tab, used to resolve the provider. */
 export async function getActiveTabUrl(): Promise<string | undefined> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab?.url;
+  return (await getTargetTab())?.url;
 }
 
 export async function clearBackgroundCache(): Promise<void> {

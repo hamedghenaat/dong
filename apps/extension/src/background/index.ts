@@ -19,6 +19,7 @@ import type {
   PayloadsResponse,
   LocalStorageResponse,
 } from "@snappdong/platform";
+import { getTargetTabId } from "@snappdong/platform";
 import type { RequestSpec, SessionContext } from "@snappdong/providers";
 
 /**
@@ -118,10 +119,10 @@ async function executeRequest(spec: RequestSpec): Promise<unknown> {
 }
 
 async function readActiveTabSession(): Promise<SessionResponse["session"]> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id) return null;
+  const tabId = await getTargetTabId();
+  if (tabId === undefined) return sessionCache;
   try {
-    const res = (await chrome.tabs.sendMessage(tab.id, { type: "READ_SESSION" })) as SessionResponse;
+    const res = (await chrome.tabs.sendMessage(tabId, { type: "READ_SESSION" })) as SessionResponse;
     return mergeSession(res?.session ?? null);
   } catch {
     // Content script not present; fall back to whatever we cached earlier.
@@ -130,10 +131,10 @@ async function readActiveTabSession(): Promise<SessionResponse["session"]> {
 }
 
 async function readActiveTabPayloads(): Promise<PayloadsResponse["payloads"]> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id) return {};
+  const tabId = await getTargetTabId();
+  if (tabId === undefined) return {};
   try {
-    const res = (await chrome.tabs.sendMessage(tab.id, { type: "READ_PAYLOADS" })) as PayloadsResponse;
+    const res = (await chrome.tabs.sendMessage(tabId, { type: "READ_PAYLOADS" })) as PayloadsResponse;
     return res?.payloads ?? {};
   } catch {
     return {};
@@ -141,13 +142,13 @@ async function readActiveTabPayloads(): Promise<PayloadsResponse["payloads"]> {
 }
 
 async function readActiveTabLocalStorage(key: string): Promise<string | null> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id) return null;
+  const tabId = await getTargetTabId();
+  if (tabId === undefined) return null;
   // Read the page's own localStorage directly. This is more robust than relying
   // on the content script being injected and responsive.
   try {
     const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
+      target: { tabId },
       world: "MAIN",
       args: [key],
       func: (k: string) => {
@@ -162,7 +163,7 @@ async function readActiveTabLocalStorage(key: string): Promise<string | null> {
   } catch {
     // Fallback to the content-script path.
     try {
-      const res = (await chrome.tabs.sendMessage(tab.id, {
+      const res = (await chrome.tabs.sendMessage(tabId, {
         type: "READ_LOCAL_STORAGE",
         key,
       })) as LocalStorageResponse;

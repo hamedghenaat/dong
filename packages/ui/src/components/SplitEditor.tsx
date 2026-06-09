@@ -28,7 +28,6 @@ export interface SplitEditorProps {
 const MODES: { id: SharedAllocationMode; label: string }[] = [
   { id: "equal", label: fa.split.modeEqual },
   { id: "proportional", label: fa.split.modeProportional },
-  { id: "manual", label: fa.split.modeManual },
 ];
 
 function qtyFor(lineSplits: LineSplit[], lineId: string, personId: string): number {
@@ -91,22 +90,28 @@ export function SplitEditor(props: SplitEditorProps) {
         </div>
       </div>
 
-      <div className="sd-card">
-        <div className="sd-muted" style={{ marginBottom: 6 }}>
-          {fa.split.sharedMode}
+      {/* Only relevant when there ARE shared charges (e.g. delivery) to divide. */}
+      {computed.sharedTotal > 0 && (
+        <div className="sd-card">
+          <div className="sd-muted" style={{ marginBottom: 6 }}>
+            {fa.split.sharedMode}
+          </div>
+          <div className="sd-pill-group">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                className={`sd-pill ${sharedMode === m.id ? "active" : ""}`}
+                onClick={() => props.onSharedModeChange(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <p className="sd-muted" style={{ margin: "6px 0 0" }}>
+            {fa.split.sharedModeHint}
+          </p>
         </div>
-        <div className="sd-pill-group">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              className={`sd-pill ${sharedMode === m.id ? "active" : ""}`}
-              onClick={() => props.onSharedModeChange(m.id)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       {people.length === 0 ? (
         <div className="sd-card sd-muted">{fa.split.addPeopleHint}</div>

@@ -40,6 +40,20 @@ export function App() {
     };
   }, []);
 
+  const screen = renderScreen(s);
+  return (
+    <>
+      {!isPoppedOut() && (
+        <button className="sd-popout" onClick={popOut} title={fa.popOut} aria-label={fa.popOut}>
+          ⧉
+        </button>
+      )}
+      {screen}
+    </>
+  );
+}
+
+function renderScreen(s: ReturnType<typeof usePopupStore.getState>): ReactNode {
   switch (s.status) {
     case "init":
     case "loading":
@@ -89,6 +103,7 @@ export function App() {
           computed={s.computed}
           onStartSplit={s.startSplit}
           onShowReorders={() => void s.showReorders()}
+          onBack={s.summaryReturn ? s.backFromSummary : undefined}
         />
       ) : (
         <Shell><Loading /></Shell>
@@ -112,6 +127,28 @@ export function App() {
       ) : (
         <Shell><Loading /></Shell>
       );
+    default:
+      return <Shell><Loading /></Shell>;
+  }
+}
+
+/** True when this document is the popped-out standalone window. */
+function isPoppedOut(): boolean {
+  try {
+    return new URLSearchParams(location.search).has("popout");
+  } catch {
+    return false;
+  }
+}
+
+/** Open the popup in its own window so it stays open (and live-updates) on blur. */
+function popOut(): void {
+  try {
+    const url = chrome.runtime.getURL("src/popup/index.html?popout=1");
+    void chrome.windows.create({ url, type: "popup", width: 400, height: 640 });
+    window.close();
+  } catch {
+    /* ignore */
   }
 }
 

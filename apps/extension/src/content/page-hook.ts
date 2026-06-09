@@ -39,6 +39,26 @@ function publishPayload(kind: string, payload: unknown): void {
   }
 }
 
+// Notify when the frontend basket (localStorage `persist:root`) changes, so the
+// popup can live-update even when no basket API call fires (pre-checkout edits
+// are written straight to localStorage).
+try {
+  const originalSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+    const result = originalSetItem.call(this, key, value);
+    try {
+      if (key === "persist:root") {
+        window.postMessage({ source: "snappdong-localbasket" }, location.origin);
+      }
+    } catch {
+      /* never break the page */
+    }
+    return result;
+  };
+} catch {
+  /* ignore */
+}
+
 function isVendorId(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }

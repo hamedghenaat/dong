@@ -6,6 +6,8 @@
 export const fa = {
   appName: "دَنگی دُنگ",
   tagline: "محاسبهٔ مبلغ نهایی هر آیتم و تقسیم صورتحساب",
+  back: "بازگشت",
+  popOut: "باز کردن در پنجرهٔ جدا",
 
   states: {
     unsupportedTitle: "این سایت پشتیبانی نمی‌شود",
@@ -64,6 +66,7 @@ export const fa = {
     addPerson: "افزودن نفر",
     personNamePlaceholder: "نام نفر",
     sharedMode: "نحوهٔ تقسیم هزینه‌های مشترک",
+    sharedModeHint: "«مساوی»: هزینهٔ ارسال به‌طور یکسان بین همه. «به‌نسبت سهم»: هرکس به‌نسبت مبلغ سفارشش سهم بیشتری از هزینهٔ ارسال می‌پردازد.",
     modeEqual: "مساوی",
     modeProportional: "به‌نسبت سهم",
     modeManual: "دستی",

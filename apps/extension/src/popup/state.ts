@@ -29,6 +29,7 @@ import {
   ChromePageLocalStorageReader,
   ChromeKeyValueStore,
   getActiveTabUrl,
+  getTargetTab,
   hasHostPermission,
   requestHostPermission,
 } from "@snappdong/platform";
@@ -68,6 +69,8 @@ interface PopupState {
   lineSplits: LineSplit[];
   sharedMode: SharedAllocationMode;
   splitResult?: SplitResult;
+  /** When viewing a picked order, the list status to return to (reorder/pending). */
+  summaryReturn?: PopupStatus;
 
   pendingOrders: OrderEntry[];
 
@@ -78,8 +81,9 @@ interface PopupState {
 
   init: () => Promise<void>;
   grantPermission: () => Promise<void>;
-  reload: () => Promise<void>;
+  reload: (silent?: boolean) => Promise<void>;
   liveReload: () => void;
+  backFromSummary: () => void;
   showReorders: () => Promise<void>;
   loadMoreReorders: () => Promise<void>;
   selectReorder: (index: number) => Promise<void>;
@@ -127,6 +131,17 @@ export const usePopupStore = create<PopupState>((set, get) => ({
       set({ status: "permission-required" });
       return;
     }
+    // Restore the view from a previous popup session (the popup is destroyed on
+    // blur), so reopening lands on the same page instead of resetting to the top.
+    const restored = await restoreView(url);
+    if (restored) {
+      set(restored);
+      // Refresh live data silently for the basket/empty views (keeps the page,
+      // updates totals); leave picked orders and an in-progress split untouched.
+      if (restored.status === "snapshot-ready" && restored.source === "basket") void get().reload(true);
+      else if (restored.status === "no-active-order") void get().reload(true);
+      return;
+    }
     await get().reload();
   },
 
@@ -145,10 +160,10 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     await get().reload();
   },
 
-  async reload() {
+  async reload(silent = false) {
     const { url } = get();
     if (!url) return;
-    set({ status: "loading", errorMessage: undefined });
+    if (!silent) set({ status: "loading", errorMessage: undefined });
     const result = await loadInvoice(deps, url);
     switch (result.status) {
       case "snapshot-ready": {
@@ -160,8 +175,10 @@ export const usePopupStore = create<PopupState>((set, get) => ({
           snapshot: result.snapshot,
           computed: result.computed,
           people,
-          lineSplits: [],
-          sharedMode: prefs.sharedMode,
+          // A silent refresh keeps the user's current split; a full load resets it.
+          lineSplits: silent ? get().lineSplits : [],
+          sharedMode: silent ? get().sharedMode : prefs.sharedMode,
+          summaryReturn: undefined,
         };
         set({ ...base, splitResult: recompute(base) });
         // Reflect the actual item count on the toolbar badge (covers the local
@@ -194,7 +211,14 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     // Only auto-refresh the live-basket views, so we don't yank the user out of
     // an in-progress split or the reorder picker when a new payload arrives.
     const st = get().status;
-    if (st === "snapshot-ready" || st === "no-active-order" || st === "pending-list") void get().reload();
+    // Silent so the view doesn't flash to "loading" and an open split is kept.
+    if (st === "snapshot-ready" || st === "no-active-order" || st === "pending-list") void get().reload(true);
+  },
+
+  backFromSummary() {
+    const back = get().summaryReturn;
+    if (back === "reorder-list" || back === "pending-list") set({ status: back });
+    else void get().reload();
   },
 
   async showReorders() {
@@ -258,6 +282,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
       people,
       lineSplits: [],
       sharedMode: prefs.sharedMode,
+      summaryReturn: "reorder-list" as const,
     };
     set({ ...base, splitResult: recompute(base) });
   },
@@ -275,6 +300,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
       people,
       lineSplits: [],
       sharedMode: prefs.sharedMode,
+      summaryReturn: "pending-list" as const,
     };
     set({ ...base, splitResult: recompute(base) });
   },
@@ -334,6 +360,9 @@ export const usePopupStore = create<PopupState>((set, get) => ({
   },
 }));
 
+// Persist the current view so reopening the popup lands where the user left off.
+usePopupStore.subscribe((s) => scheduleSave(s));
+
 function upsertShare(lineSplits: LineSplit[], lineId: string, personId: string, qty: number): LineSplit[] {
   const next = lineSplits.map((ls) => ({ ...ls, shares: [...ls.shares] }));
   let line = next.find((ls) => ls.lineId === lineId);
@@ -352,6 +381,77 @@ function upsertShare(lineSplits: LineSplit[], lineId: string, personId: string, 
   return next.filter((ls) => ls.shares.length > 0);
 }
 
+// --- View persistence (survive the popup closing on blur) ----------------
+// Stored in chrome.storage.session: RAM-only, cleared when the browser closes,
+// never written to disk (keeps order data off-disk, matching the privacy model).
+
+const VIEW_KEY = "dd:view";
+const RESTORABLE: PopupStatus[] = [
+  "snapshot-ready",
+  "split-editing",
+  "reorder-list",
+  "pending-list",
+  "no-active-order",
+];
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleSave(s: PopupState): void {
+  if (!RESTORABLE.includes(s.status)) return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const view = {
+      url: s.url,
+      status: s.status,
+      source: s.source,
+      snapshot: s.snapshot,
+      computed: s.computed,
+      people: s.people,
+      lineSplits: s.lineSplits,
+      sharedMode: s.sharedMode,
+      summaryReturn: s.summaryReturn,
+      reorders: s.reorders,
+      reorderPage: s.reorderPage,
+      reorderHasMore: s.reorderHasMore,
+      pendingOrders: s.pendingOrders,
+    };
+    try {
+      void chrome.storage.session.set({ [VIEW_KEY]: view });
+    } catch {
+      /* best-effort */
+    }
+  }, 150);
+}
+
+async function restoreView(url: string): Promise<Partial<PopupState> | null> {
+  let saved: Record<string, unknown> | undefined;
+  try {
+    const got = await chrome.storage.session.get(VIEW_KEY);
+    saved = got[VIEW_KEY] as Record<string, unknown> | undefined;
+  } catch {
+    return null;
+  }
+  if (!saved || saved.url !== url || !RESTORABLE.includes(saved.status as PopupStatus)) return null;
+  const people = (saved.people as Person[]) ?? [];
+  const lineSplits = (saved.lineSplits as LineSplit[]) ?? [];
+  const sharedMode = (saved.sharedMode as SharedAllocationMode) ?? "equal";
+  const computed = saved.computed as ComputedInvoice | undefined;
+  return {
+    status: saved.status as PopupStatus,
+    source: saved.source as InvoiceSource | undefined,
+    snapshot: saved.snapshot as InvoiceSnapshot | undefined,
+    computed,
+    people,
+    lineSplits,
+    sharedMode,
+    summaryReturn: saved.summaryReturn as PopupStatus | undefined,
+    reorders: (saved.reorders as ReorderEntry[]) ?? [],
+    reorderPage: (saved.reorderPage as number) ?? 0,
+    reorderHasMore: (saved.reorderHasMore as boolean) ?? false,
+    pendingOrders: (saved.pendingOrders as OrderEntry[]) ?? [],
+    splitResult: recompute({ computed, people, lineSplits, sharedMode }),
+  };
+}
+
 /** Total number of physical items across all lines, formatted for the badge. */
 function itemCount(computed: ComputedInvoice): string {
   const items = computed.lines.reduce((acc, l) => acc + (Number(l.count) || 0), 0);
@@ -359,10 +459,10 @@ function itemCount(computed: ComputedInvoice): string {
   return items > 99 ? "99+" : String(items);
 }
 
-/** Set the toolbar badge for the active tab (popup has no sender.tab in SET_BADGE). */
+/** Set the toolbar badge on the SnappFood tab (works when popped out too). */
 async function setBadgeForActiveTab(text: string): Promise<void> {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = await getTargetTab();
     if (tab?.id === undefined) return;
     await chrome.action.setBadgeBackgroundColor({ color: "#bb5050", tabId: tab.id });
     await chrome.action.setBadgeText({ tabId: tab.id, text });

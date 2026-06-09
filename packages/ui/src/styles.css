@@ -18,6 +18,14 @@
 
 * {
   box-sizing: border-box;
+  /* Hide scrollbars everywhere (content still scrolls). */
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 body,
@@ -160,16 +168,41 @@ body,
 
 .sd-btn.small {
   width: auto;
-  padding: 5px 10px;
+  padding: 0 12px;
+  height: 34px;
   font-size: 12px;
+}
+
+/* Green "split the invoice" call-to-action (watermelon rind). */
+.sd-btn.split {
+  background: #9ab77d;
+  color: #2c322b;
 }
 
 .sd-input {
   font: inherit;
-  padding: 7px 9px;
+  padding: 0 9px;
+  height: 34px;
   border: 1px solid var(--sd-border);
   border-radius: 8px;
   width: 100%;
+}
+
+/* Pop-out (open in its own window) button, fixed in the corner. */
+.sd-popout {
+  position: fixed;
+  top: 8px;
+  inset-inline-start: 8px;
+  z-index: 10;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--sd-border);
+  background: var(--sd-bg);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--sd-muted);
 }
 
 .sd-pill-group {
