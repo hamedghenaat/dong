@@ -9,7 +9,28 @@ permissions:
   contents: read
 
 jobs:
-  # Stage 1 — typecheck + unit tests (every branch and PR).
+  # Stage 1 — lint + format check (every branch and PR).
+  lint:
+    name: Lint & Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+  # Stage 2 — typecheck + unit tests (every branch and PR).
   test:
     name: Test
     runs-on: ubuntu-latest
@@ -30,10 +51,10 @@ jobs:
       - name: Test
         run: npm test
 
-  # Stage 2 — build + package the extension (after tests pass).
+  # Stage 3 — build + package the extension (after lint + tests pass).
   build:
     name: Build
-    needs: test
+    needs: [lint, test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +82,7 @@ jobs:
           path: dangi-dong.zip
           if-no-files-found: error
 
-  # Stage 3 — deploy to the Chrome Web Store (only on the `prod` branch).
+  # Stage 4 — deploy to the Chrome Web Store (only on the `prod` branch).
   deploy:
     name: Deploy to Chrome Web Store
     needs: build

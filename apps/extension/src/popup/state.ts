@@ -99,7 +99,9 @@ interface PopupState {
   setSharedMode: (mode: SharedAllocationMode) => void;
 }
 
-function recompute(state: Pick<PopupState, "computed" | "people" | "lineSplits" | "sharedMode">): SplitResult | undefined {
+function recompute(
+  state: Pick<PopupState, "computed" | "people" | "lineSplits" | "sharedMode">,
+): SplitResult | undefined {
   if (!state.computed) return undefined;
   return computeSplit({
     computed: state.computed,
@@ -138,7 +140,8 @@ export const usePopupStore = create<PopupState>((set, get) => ({
       set(restored);
       // Refresh live data silently for the basket/empty views (keeps the page,
       // updates totals); leave picked orders and an in-progress split untouched.
-      if (restored.status === "snapshot-ready" && restored.source === "basket") void get().reload(true);
+      if (restored.status === "snapshot-ready" && restored.source === "basket")
+        void get().reload(true);
       else if (restored.status === "no-active-order") void get().reload(true);
       return;
     }
@@ -187,7 +190,10 @@ export const usePopupStore = create<PopupState>((set, get) => ({
         break;
       }
       case "multiple-pending": {
-        const items = result.orders.reduce((acc, o) => acc + o.computed.lines.reduce((a, l) => a + l.count, 0), 0);
+        const items = result.orders.reduce(
+          (acc, o) => acc + o.computed.lines.reduce((a, l) => a + l.count, 0),
+          0,
+        );
         set({ status: "pending-list", pendingOrders: result.orders });
         void setBadgeForActiveTab(items > 0 ? (items > 99 ? "99+" : String(items)) : "");
         break;
@@ -212,7 +218,8 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     // an in-progress split or the reorder picker when a new payload arrives.
     const st = get().status;
     // Silent so the view doesn't flash to "loading" and an open split is kept.
-    if (st === "snapshot-ready" || st === "no-active-order" || st === "pending-list") void get().reload(true);
+    if (st === "snapshot-ready" || st === "no-active-order" || st === "pending-list")
+      void get().reload(true);
   },
 
   backFromSummary() {
@@ -343,7 +350,11 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     const { people, computed } = get();
     const line = computed?.lines.find((l) => l.lineId === lineId);
     if (!line || people.length === 0) return;
-    const equal = buildEqualLineSplit(lineId, people.map((p) => p.id), line.count);
+    const equal = buildEqualLineSplit(
+      lineId,
+      people.map((p) => p.id),
+      line.count,
+    );
     const lineSplits = [...get().lineSplits.filter((ls) => ls.lineId !== lineId), equal];
     set((s) => ({ lineSplits, splitResult: recompute({ ...s, lineSplits }) }));
   },
@@ -364,7 +375,12 @@ export const usePopupStore = create<PopupState>((set, get) => ({
 // Persist the current view so reopening the popup lands where the user left off.
 usePopupStore.subscribe((s) => scheduleSave(s));
 
-function upsertShare(lineSplits: LineSplit[], lineId: string, personId: string, qty: number): LineSplit[] {
+function upsertShare(
+  lineSplits: LineSplit[],
+  lineId: string,
+  personId: string,
+  qty: number,
+): LineSplit[] {
   const next = lineSplits.map((ls) => ({ ...ls, shares: [...ls.shares] }));
   let line = next.find((ls) => ls.lineId === lineId);
   if (!line) {

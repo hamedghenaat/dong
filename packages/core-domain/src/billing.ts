@@ -14,7 +14,7 @@
  * provider's `reportedTotal` whenever one is present.
  */
 
-import type { InvoiceSnapshot, InvoiceLine, SharedCharge } from "./invoice.js";
+import type { InvoiceSnapshot, SharedCharge } from "./invoice.js";
 import { allocate, sum, type Money } from "./money.js";
 import { groupLines } from "./grouping.js";
 

@@ -30,7 +30,9 @@ function StateCard(props: { icon: string; title: string; body: string; children?
 }
 
 export function UnsupportedSite() {
-  return <StateCard icon="🌐" title={fa.states.unsupportedTitle} body={fa.states.unsupportedBody} />;
+  return (
+    <StateCard icon="🌐" title={fa.states.unsupportedTitle} body={fa.states.unsupportedBody} />
+  );
 }
 
 export function PermissionRequired({ onGrant }: { onGrant: () => void }) {
@@ -62,7 +64,13 @@ export function Loading() {
   );
 }
 
-export function NoActiveOrder({ onRetry, onShowReorders }: { onRetry: () => void; onShowReorders?: () => void }) {
+export function NoActiveOrder({
+  onRetry,
+  onShowReorders,
+}: {
+  onRetry: () => void;
+  onShowReorders?: () => void;
+}) {
   return (
     <StateCard icon="🛒" title={fa.states.noOrderTitle} body={fa.states.noOrderBody}>
       {onShowReorders && (

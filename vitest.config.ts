@@ -1,18 +1,24 @@
 import { defineConfig } from "vitest/config";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-// Single root Vitest config. Path aliases mirror tsconfig.base.json so tests can
-// import workspace packages by their public name without a build step.
+// Workspace aliases come from tsconfig.base.json `paths` (the single source of
+// truth), so the Vite/Vitest alias maps can't drift from the TypeScript config.
+// (Inlined rather than imported from a shared module: Vitest's config loader
+// externalizes local imports, which breaks them.)
+const root = __dirname;
+const paths = (JSON.parse(readFileSync(resolve(root, "tsconfig.base.json"), "utf8")).compilerOptions
+  ?.paths ?? {}) as Record<string, string[]>;
+const alias = {
+  // styles.css subpath first so the bare "@snappdong/ui" alias can't shadow it.
+  "@snappdong/ui/styles.css": resolve(root, "packages/ui/src/styles.css"),
+  ...Object.fromEntries(
+    Object.entries(paths).map(([name, [target]]) => [name, resolve(root, target!)]),
+  ),
+};
+
 export default defineConfig({
-  resolve: {
-    alias: {
-      "@snappdong/core-domain": resolve(__dirname, "packages/core-domain/src/index.ts"),
-      "@snappdong/core-application": resolve(__dirname, "packages/core-application/src/index.ts"),
-      "@snappdong/providers": resolve(__dirname, "packages/providers/src/index.ts"),
-      "@snappdong/platform": resolve(__dirname, "packages/platform/src/index.ts"),
-      "@snappdong/ui": resolve(__dirname, "packages/ui/src/index.ts"),
-    },
-  },
+  resolve: { alias },
   test: {
     globals: true,
     environment: "node",

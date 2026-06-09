@@ -11,7 +11,10 @@ function depsWith(executor: RequestExecutor): LoadInvoiceDeps {
 
 describe("loadInvoice", () => {
   it("returns unsupported-site for non-SnappFood URLs", async () => {
-    const result = await loadInvoice(depsWith({ execute: async () => ({}) }), "https://example.com");
+    const result = await loadInvoice(
+      depsWith({ execute: async () => ({}) }),
+      "https://example.com",
+    );
     expect(result.status).toBe("unsupported-site");
   });
 
@@ -50,7 +53,13 @@ describe("loadInvoice", () => {
           expeditionType: "DELIVERY",
           updatedAt: 2,
           products: [
-            { id: 31425111, count: 1, price: 1500000, productTitle: "Sample Item", toppings: [{ id: 1, count: 1, price: 11500 }] },
+            {
+              id: 31425111,
+              count: 1,
+              price: 1500000,
+              productTitle: "Sample Item",
+              toppings: [{ id: 1, count: 1, price: 11500 }],
+            },
           ],
         },
       }),
@@ -63,7 +72,13 @@ describe("loadInvoice", () => {
     const deps: LoadInvoiceDeps = {
       resolveProvider: resolveProviderByUrl,
       // vendorInfo supplies the VAT rate + delivery for the local compute.
-      session: { get: async () => ({ token: "t", query: {}, vendorInfo: { "7jrx8m": { id: 443818, tax: 10, deliveryFee: 0 } } }) },
+      session: {
+        get: async () => ({
+          token: "t",
+          query: {},
+          vendorInfo: { "7jrx8m": { id: 443818, tax: 10, deliveryFee: 0 } },
+        }),
+      },
       executor,
       localStorage: { read: async () => persist },
     };
@@ -82,14 +97,26 @@ describe("loadInvoice", () => {
         "7jrx8m": {
           vendor: { vendorCode: "7jrx8m" },
           updatedAt: 2,
-          products: [{ id: 31425111, count: 1, price: 999999, productTitle: "Local Estimate", toppings: [] }],
+          products: [
+            { id: 31425111, count: 1, price: 999999, productTitle: "Local Estimate", toppings: [] },
+          ],
         },
       }),
     });
     const deps: LoadInvoiceDeps = {
       resolveProvider: resolveProviderByUrl,
-      session: { get: async () => ({ token: "t", query: {}, vendorInfo: { "7jrx8m": { id: 443818, tax: 10 } } }) },
-      executor: { execute: async () => { throw new Error("should not fetch"); } },
+      session: {
+        get: async () => ({
+          token: "t",
+          query: {},
+          vendorInfo: { "7jrx8m": { id: 443818, tax: 10 } },
+        }),
+      },
+      executor: {
+        execute: async () => {
+          throw new Error("should not fetch");
+        },
+      },
       payloads: { get: async (s) => (s === "basket" ? snappfoodFixtures.basketRichSample : null) },
       localStorage: { read: async () => persist },
     };
@@ -115,7 +142,9 @@ describe("loadInvoice", () => {
       order: { orderId: code === "aaa" ? 1 : 2, orderCode: code },
       vendor: { name: code === "aaa" ? "V1" : "V2" },
       prices: { totalPrice: 100000, vatAmount: 0 },
-      products: [{ productVariationId: 9, title: "p", price: 100000, quantity: 1, productDiscount: 0 }],
+      products: [
+        { productVariationId: 9, title: "p", price: 100000, quantity: 1, productDiscount: 0 },
+      ],
     });
     const executor: RequestExecutor = {
       execute: async (spec) => {

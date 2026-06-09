@@ -2,7 +2,7 @@
 
 A privacy-first Chrome (Manifest V3) extension for **snappfood.ir** that computes
 the **true final payable amount per item** in your basket or pending order — after
-item discounts, basket coupons, VAT (calculated *after* discounts), and VAT-free
+item discounts, basket coupons, VAT (calculated _after_ discounts), and VAT-free
 shared charges like delivery — and lets you **split the invoice between people**.
 
 Everything runs **locally**. No backend, no cloud sync, no telemetry. The

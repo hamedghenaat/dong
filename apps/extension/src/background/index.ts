@@ -134,7 +134,9 @@ async function readActiveTabPayloads(): Promise<PayloadsResponse["payloads"]> {
   const tabId = await getTargetTabId();
   if (tabId === undefined) return {};
   try {
-    const res = (await chrome.tabs.sendMessage(tabId, { type: "READ_PAYLOADS" })) as PayloadsResponse;
+    const res = (await chrome.tabs.sendMessage(tabId, {
+      type: "READ_PAYLOADS",
+    })) as PayloadsResponse;
     return res?.payloads ?? {};
   } catch {
     return {};

@@ -1,6 +1,7 @@
 # Chrome Web Store — Submission Checklist
 
 ## 1. Build & package
+
 ```bash
 npm install
 npm run icons --workspace @snappdong/extension   # or replace src/assets/icon-*.png with real art
@@ -8,6 +9,7 @@ npm test && npm run typecheck                     # green before shipping
 npm run build                                     # outputs apps/extension/dist
 ( cd apps/extension/dist && zip -r ../../../snappdong.zip . )   # manifest.json at zip root
 ```
+
 Verify the zip has `manifest.json` at its root (not nested in a folder):
 `unzip -l snappdong.zip | grep manifest.json` should show `manifest.json`, not
 `dist/manifest.json`.
@@ -16,6 +18,7 @@ Bump the version in `apps/extension/package.json` before each upload — the sto
 rejects a re-upload of an already-published version.
 
 ## 2. Assets to prepare
+
 - **Icons**: 16 / 32 / 48 / 128 px (placeholders are generated; supply real art).
 - **Screenshots**: at least one 1280×800 (or 640×400) PNG/JPEG — e.g. the per-item
   invoice and the split view.
@@ -23,10 +26,12 @@ rejects a re-upload of an already-published version.
 - A **privacy policy URL** — host the contents of `PRIVACY.md` on a public page.
 
 ## 3. Developer account
+
 - Register at the Chrome Web Store Developer Dashboard
   (https://chrome.google.com/webstore/devconsole) and pay the **one-time $5** fee.
 
 ## 4. Create the item & upload
+
 - Click **New item**, upload `snappdong.zip`.
 - **Listing**:
   - Name: `دَنگی دُنگ | Dangi Dong`
@@ -37,6 +42,7 @@ rejects a re-upload of an already-published version.
   - Add screenshots.
 
 ## 5. Privacy practices tab
+
 - **Single purpose**: "Compute the final payable amount per item of a SnappFood
   basket/order and split it between people, entirely on-device."
 - **Permission justifications**:
@@ -49,6 +55,7 @@ rejects a re-upload of an already-published version.
   off the device. Provide the privacy-policy URL.
 
 ## 6. Submit & publish
+
 - Submit for review. MV3 + optional host permissions + no broad host access usually
   means a lighter review (a few hours to a few days).
 - After approval, set visibility (Public / Unlisted) and, if desired, a staged
@@ -72,6 +79,7 @@ for the scope `https://www.googleapis.com/auth/chromewebstore` (e.g. with
 first). Push to `prod` to ship.
 
 ## Notes / known follow-ups before a wide launch
+
 - Replace placeholder icons with final artwork.
 - Confirm currency unit (Toman vs Rial) against live data and adjust the formatter
   in `packages/ui/src/formatters/money.ts` if needed.

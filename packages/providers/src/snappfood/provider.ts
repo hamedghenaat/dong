@@ -97,7 +97,11 @@ export const snappfoodProvider: Provider = {
   basketRequest(ctx: SessionContext): RequestSpec {
     const id = resolveBasketId(ctx);
     const path = id ? `/mobile/v2/basket/${id}` : "/mobile/v2/basket/";
-    return { url: buildUrl(path, ctx, { fullResponse: "true" }), method: "GET", headers: baseHeaders(ctx) };
+    return {
+      url: buildUrl(path, ctx, { fullResponse: "true" }),
+      method: "GET",
+      headers: baseHeaders(ctx),
+    };
   },
 
   basketSyncRequest(ctx: SessionContext, basket: LocalBasket): RequestSpec {
@@ -111,11 +115,18 @@ export const snappfoodProvider: Provider = {
     for (const p of basket.products) {
       actions.push({
         action: "setProducts",
-        argument: { id: p.id, count: p.count, toppings: p.toppings.map((t) => ({ id: t.id, count: t.count })) },
+        argument: {
+          id: p.id,
+          count: p.count,
+          toppings: p.toppings.map((t) => ({ id: t.id, count: t.count })),
+        },
       });
     }
     if (basket.expeditionType) {
-      actions.push({ action: "setExpeditionType", argument: { expedition_type: basket.expeditionType } });
+      actions.push({
+        action: "setExpeditionType",
+        argument: { expedition_type: basket.expeditionType },
+      });
     }
     actions.push({ action: "setVendor", argument: { vendor_code: basket.vendorCode } });
     actions.push({ action: "setSource", argument: { source: basket.source ?? "PWA" } });
@@ -137,7 +148,10 @@ export const snappfoodProvider: Provider = {
 
   pendingRequest(ctx: SessionContext): RequestSpec {
     return {
-      url: buildUrl("/mobile/v1/order/userPendingOrders", ctx, { reOrderNewVersion: "true", split_page: "0" }),
+      url: buildUrl("/mobile/v1/order/userPendingOrders", ctx, {
+        reOrderNewVersion: "true",
+        split_page: "0",
+      }),
       method: "GET",
       headers: baseHeaders(ctx),
     };

@@ -97,7 +97,10 @@ window.addEventListener("message", (event: MessageEvent) => {
 /** Tell the popup (if open) that fresh data is available, so it re-loads live. */
 function notifyPayloadUpdated(kind: InvoiceSource): void {
   try {
-    chrome.runtime.sendMessage({ type: "PAYLOAD_UPDATED", kind }, () => void chrome.runtime.lastError);
+    chrome.runtime.sendMessage(
+      { type: "PAYLOAD_UPDATED", kind },
+      () => void chrome.runtime.lastError,
+    );
   } catch {
     /* no receiver when the popup is closed */
   }

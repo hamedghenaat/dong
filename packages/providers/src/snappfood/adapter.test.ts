@@ -45,7 +45,11 @@ describe("adaptBasket (sample #1)", () => {
   it("extracts the coupon percent and cap", () => {
     const result = adaptBasket(basketSample);
     if (result.kind !== "snapshot") throw new Error("expected snapshot");
-    expect(result.snapshot.coupon).toMatchObject({ id: 3372716, percent: 0.05, maxDiscount: 1000000 });
+    expect(result.snapshot.coupon).toMatchObject({
+      id: 3372716,
+      percent: 0.05,
+      maxDiscount: 1000000,
+    });
   });
 
   it("signals empty when there are no products", () => {
@@ -92,7 +96,9 @@ describe("adaptReorder (sample #6)", () => {
     expect(line.grossLineTotal).toBe(18 * 550000 + 18 * 10000 + 18 * 15000);
     expect(snapshot.aggregates.vatTotal).toBe(1085280);
     expect(snapshot.aggregates.couponDiscountTotal).toBe(571200);
-    expect(snapshot.sharedCharges).toEqual([{ kind: "delivery", label: "هزینه ارسال", amount: 900, vatFree: true }]);
+    expect(snapshot.sharedCharges).toEqual([
+      { kind: "delivery", label: "هزینه ارسال", amount: 900, vatFree: true },
+    ]);
     expect(snapshot.reportedTotal).toBe(11938980);
   });
 });
@@ -105,7 +111,13 @@ describe("adaptLocalBasket (computed from localStorage, pre-checkout)", () => {
       coupon: { id: 1, percent: 0.05, maxDiscount: 1000000 },
       products: [
         // چلوکباب: 1 × 1,500,000 + نان topping 11,500, no item discount
-        { id: 31425111, count: 1, price: 1500000, title: "Sample Item", toppings: [{ id: 1, count: 1, price: 11500 }] },
+        {
+          id: 31425111,
+          count: 1,
+          price: 1500000,
+          title: "Sample Item",
+          toppings: [{ id: 1, count: 1, price: 11500 }],
+        },
       ],
     };
     const result = adaptLocalBasket(basket, { id: 443818, tax: 10, deliveryFee: 0 });
@@ -123,7 +135,10 @@ describe("adaptLocalBasket (computed from localStorage, pre-checkout)", () => {
   });
 
   it("signals empty when the local basket has no products", () => {
-    expect(adaptLocalBasket({ vendorCode: "x", products: [] })).toEqual({ kind: "empty", source: "basket" });
+    expect(adaptLocalBasket({ vendorCode: "x", products: [] })).toEqual({
+      kind: "empty",
+      source: "basket",
+    });
   });
 });
 
@@ -154,7 +169,15 @@ describe("adaptReorderList", () => {
             deliveryFee: null,
             serviceFee: null,
             products: [
-              { id: 9, count: 1, title: "p", price: 100000, discount: null, vat: 10, containerPrice: null },
+              {
+                id: 9,
+                count: 1,
+                title: "p",
+                price: 100000,
+                discount: null,
+                vat: 10,
+                containerPrice: null,
+              },
             ],
           },
         ],
@@ -273,7 +296,11 @@ describe("snappfoodProvider", () => {
   });
 
   it("builds Bearer-authenticated request specs", () => {
-    const ctx = { token: "THE_TOKEN", query: { lat: "1", long: "2", UDID: "u" }, basketId: "user-1" };
+    const ctx = {
+      token: "THE_TOKEN",
+      query: { lat: "1", long: "2", UDID: "u" },
+      basketId: "user-1",
+    };
     const req = snappfoodProvider.basketRequest(ctx);
     expect(req.method).toBe("GET");
     expect(req.url).toContain("/mobile/v2/basket/user-1");

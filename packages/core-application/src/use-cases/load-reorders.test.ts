@@ -21,7 +21,11 @@ function reorderExecutor(pending: unknown = snappfoodFixtures.pendingEmptySample
 
 describe("loadReorders", () => {
   it("returns a page of computed past orders with hasMore", async () => {
-    const result = await loadReorders(depsWith(reorderExecutor()), "https://snappfood.ir/orders/", 0);
+    const result = await loadReorders(
+      depsWith(reorderExecutor()),
+      "https://snappfood.ir/orders/",
+      0,
+    );
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
     expect(result.orders).toHaveLength(1);
@@ -35,7 +39,11 @@ describe("loadReorders", () => {
       status: true,
       data: { orders: [{ orderId: 900000002, code: "x", isDelivered: false }] },
     };
-    const result = await loadReorders(depsWith(reorderExecutor(pendingWithActive)), "https://snappfood.ir/orders/", 0);
+    const result = await loadReorders(
+      depsWith(reorderExecutor(pendingWithActive)),
+      "https://snappfood.ir/orders/",
+      0,
+    );
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
     expect(result.orders).toHaveLength(0); // the active order is hidden from history
@@ -55,13 +63,17 @@ describe("loadReorders", () => {
   });
 
   it("signals empty on the first page when there is no history", async () => {
-    const executor: RequestExecutor = { execute: async () => ({ status: true, data: { orders: [] } }) };
+    const executor: RequestExecutor = {
+      execute: async () => ({ status: true, data: { orders: [] } }),
+    };
     const result = await loadReorders(depsWith(executor), "https://snappfood.ir/orders/", 0);
     expect(result.status).toBe("empty");
   });
 
   it("reports hasMore=false on a later empty page (end of history)", async () => {
-    const executor: RequestExecutor = { execute: async () => ({ status: true, data: { orders: [] } }) };
+    const executor: RequestExecutor = {
+      execute: async () => ({ status: true, data: { orders: [] } }),
+    };
     const result = await loadReorders(depsWith(executor), "https://snappfood.ir/orders/", 3);
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;

@@ -85,7 +85,8 @@ function findVendorInfos(payload: unknown): Record<string, VendorInfoLite> {
     if (!v || typeof v.vendorCode !== "string" || !isVendorId(v.id)) return;
     const info: VendorInfoLite = { id: v.id };
     if (typeof v.tax === "number") info.tax = v.tax;
-    const fee = typeof v.deliveryFeeAfterDiscount === "number" ? v.deliveryFeeAfterDiscount : v.deliveryFee;
+    const fee =
+      typeof v.deliveryFeeAfterDiscount === "number" ? v.deliveryFeeAfterDiscount : v.deliveryFee;
     if (typeof fee === "number") info.deliveryFee = fee;
     out[v.vendorCode] = info;
   };
@@ -110,7 +111,13 @@ function findSingleVendorId(payload: unknown): number | undefined {
   const data = (payload as { data?: any })?.data;
   if (!data) return undefined;
   if (Array.isArray(data.finalResult ?? data.vendors ?? data.items)) return undefined; // a list
-  const candidates = [data.basket?.vendor?.id, data.vendor?.id, data.restaurant?.id, data.vendorId, data.id];
+  const candidates = [
+    data.basket?.vendor?.id,
+    data.vendor?.id,
+    data.restaurant?.id,
+    data.vendorId,
+    data.id,
+  ];
   for (const c of candidates) {
     if (isVendorId(c)) return c;
   }
@@ -168,10 +175,14 @@ function stripBearer(value: string): string {
   return value.replace(/^Bearer\s+/i, "").trim();
 }
 
-function extractAuth(headers: HeadersInit | undefined, input: RequestInfo | URL): string | undefined {
+function extractAuth(
+  headers: HeadersInit | undefined,
+  input: RequestInfo | URL,
+): string | undefined {
   let raw: string | null | undefined;
   if (headers instanceof Headers) raw = headers.get("authorization");
-  else if (Array.isArray(headers)) raw = headers.find((h) => h[0]?.toLowerCase() === "authorization")?.[1];
+  else if (Array.isArray(headers))
+    raw = headers.find((h) => h[0]?.toLowerCase() === "authorization")?.[1];
   else if (headers && typeof headers === "object") {
     for (const key of Object.keys(headers)) {
       if (key.toLowerCase() === "authorization") {
@@ -248,7 +259,10 @@ XMLHttpRequest.prototype.setRequestHeader = function (
   return originalSetHeader.apply(this, args);
 };
 
-XMLHttpRequest.prototype.send = function (this: TaggedXHR, ...args: Parameters<XMLHttpRequest["send"]>) {
+XMLHttpRequest.prototype.send = function (
+  this: TaggedXHR,
+  ...args: Parameters<XMLHttpRequest["send"]>
+) {
   try {
     if (this.__sdUrl && API_RE.test(this.__sdUrl) && this.__sdAuth) {
       publish(stripBearer(this.__sdAuth), this.__sdUrl);

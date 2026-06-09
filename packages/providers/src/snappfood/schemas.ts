@@ -22,9 +22,7 @@ const priceEntry = z
   .object({
     alias: z.string(),
     value: z.number(),
-    details: z
-      .array(z.object({ alias: z.string(), value: z.number() }).passthrough())
-      .optional(),
+    details: z.array(z.object({ alias: z.string(), value: z.number() }).passthrough()).optional(),
   })
   .passthrough();
 

@@ -9,8 +9,32 @@ function computed(over: Partial<ComputedInvoice> = {}): ComputedInvoice {
     vendor: { id: 1, name: "V" },
     currency: "IRT",
     lines: [
-      { lineId: "L1", productId: 1, count: 2, taxable: true, approximate: false, gross: 200000, itemDiscount: 0, couponDiscount: 0, netBeforeVat: 200000, vat: 0, payable: 200000 },
-      { lineId: "L2", productId: 2, count: 1, taxable: true, approximate: false, gross: 100000, itemDiscount: 0, couponDiscount: 0, netBeforeVat: 100000, vat: 0, payable: 100000 },
+      {
+        lineId: "L1",
+        productId: 1,
+        count: 2,
+        taxable: true,
+        approximate: false,
+        gross: 200000,
+        itemDiscount: 0,
+        couponDiscount: 0,
+        netBeforeVat: 200000,
+        vat: 0,
+        payable: 200000,
+      },
+      {
+        lineId: "L2",
+        productId: 2,
+        count: 1,
+        taxable: true,
+        approximate: false,
+        gross: 100000,
+        itemDiscount: 0,
+        couponDiscount: 0,
+        netBeforeVat: 100000,
+        vat: 0,
+        payable: 100000,
+      },
     ],
     sharedCharges: [{ kind: "delivery", label: "پیک", amount: 30000, vatFree: true }],
     subtotalGross: 300000,
@@ -35,7 +59,13 @@ describe("computeSplit", () => {
       computed: computed(),
       people: [ali, sara],
       lineSplits: [
-        { lineId: "L1", shares: [{ personId: "p1", qty: 1 }, { personId: "p2", qty: 1 }] },
+        {
+          lineId: "L1",
+          shares: [
+            { personId: "p1", qty: 1 },
+            { personId: "p2", qty: 1 },
+          ],
+        },
         { lineId: "L2", shares: [{ personId: "p1", qty: 1 }] },
       ],
       sharedMode: "equal",
@@ -86,7 +116,13 @@ describe("computeSplit", () => {
       people: [ali, sara],
       lineSplits: [
         // L2 is a single item shared 50/50; L1 (2 items) untouched -> unassigned.
-        { lineId: "L2", shares: [{ personId: "p1", qty: 0.5 }, { personId: "p2", qty: 0.5 }] },
+        {
+          lineId: "L2",
+          shares: [
+            { personId: "p1", qty: 0.5 },
+            { personId: "p2", qty: 0.5 },
+          ],
+        },
       ],
       sharedMode: "equal",
     });
@@ -115,7 +151,10 @@ describe("computeSplit", () => {
   it("splitLineEqually divides the whole line among the given people", () => {
     expect(splitLineEqually("L1", ["p1", "p2"], 2)).toEqual({
       lineId: "L1",
-      shares: [{ personId: "p1", qty: 1 }, { personId: "p2", qty: 1 }],
+      shares: [
+        { personId: "p1", qty: 1 },
+        { personId: "p2", qty: 1 },
+      ],
     });
   });
 

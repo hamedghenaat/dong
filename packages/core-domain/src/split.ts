@@ -35,7 +35,11 @@ export interface LineSplit {
 }
 
 /** Build a LineSplit that divides a whole line equally among the given people. */
-export function splitLineEqually(lineId: string, peopleIds: readonly string[], count: number): LineSplit {
+export function splitLineEqually(
+  lineId: string,
+  peopleIds: readonly string[],
+  count: number,
+): LineSplit {
   if (peopleIds.length === 0) return { lineId, shares: [] };
   const qty = count / peopleIds.length;
   return { lineId, shares: peopleIds.map((personId) => ({ personId, qty })) };
@@ -71,7 +75,7 @@ export interface SplitResult {
 }
 
 export function computeSplit(input: SplitInput): SplitResult {
-  const { computed, people, lineSplits, sharedMode } = input;
+  const { computed, people, lineSplits } = input;
   const knownIds = new Set(people.map((p) => p.id));
   const splitByLine = new Map(lineSplits.map((s) => [s.lineId, s]));
 
@@ -103,7 +107,13 @@ export function computeSplit(input: SplitInput): SplitResult {
   const breakdowns: PersonBreakdown[] = people.map((p, i) => {
     const items = itemsByPerson.get(p.id) ?? 0;
     const shared = sharedParts[i] ?? 0;
-    return { personId: p.id, name: p.name, itemsPayable: items, sharedPayable: shared, total: items + shared };
+    return {
+      personId: p.id,
+      name: p.name,
+      itemsPayable: items,
+      sharedPayable: shared,
+      total: items + shared,
+    };
   });
 
   const assignedItemsTotal = sum([...itemsByPerson.values()]);

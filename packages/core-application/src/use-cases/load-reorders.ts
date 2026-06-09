@@ -52,7 +52,9 @@ export async function loadReorders(
     const snapshots = provider.adaptReorderList(raw);
     if (snapshots.length === 0) {
       // No history at all on the first page; on later pages, just "no more".
-      return page === 0 ? { status: "empty" } : { status: "ready", orders: [], page, hasMore: false };
+      return page === 0
+        ? { status: "empty" }
+        : { status: "ready", orders: [], page, hasMore: false };
     }
     // Previous-orders must exclude orders that are still active (in progress):
     // those belong to the "current order(s)" view, not history.

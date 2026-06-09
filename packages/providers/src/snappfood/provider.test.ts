@@ -18,7 +18,9 @@ describe("resolveBasketId", () => {
     expect(resolveBasketId({ token: TOKEN, query: {}, basketId: "user-xyz" })).toBe("user-xyz");
   });
   it("derives user-{userId}{vendorId} from token + vendorId", () => {
-    expect(resolveBasketId({ token: TOKEN, query: {}, vendorId: 443818 })).toBe("user-10000000443818");
+    expect(resolveBasketId({ token: TOKEN, query: {}, vendorId: 443818 })).toBe(
+      "user-10000000443818",
+    );
   });
   it("resolves the vendor id from the vendorMap by vendorCode", () => {
     const ctx = { token: TOKEN, query: {}, vendorMap: { "7jrx8m": 443818 } };
@@ -38,6 +40,6 @@ describe("basketSyncRequest", () => {
     expect(spec.method).toBe("PUT");
     expect(spec.url).toContain("/mobile/v2/basket/user-10000000443818");
     expect(spec.body).toContain("clearProducts");
-    expect(spec.body).toContain("\"vendor_code\":\"7jrx8m\"");
+    expect(spec.body).toContain('"vendor_code":"7jrx8m"');
   });
 });

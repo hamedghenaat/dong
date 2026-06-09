@@ -17,7 +17,12 @@ export const basketSample = {
       prices: [
         { alias: "TOTAL_PRICE", value: 774000 },
         { alias: "VAT_PRICE", value: 0 },
-        { alias: "DELIVERY_PRICE", value: 0, deliveryPriceBeforeProDiscount: 21300, proDeliveryDiscount: 21300 },
+        {
+          alias: "DELIVERY_PRICE",
+          value: 0,
+          deliveryPriceBeforeProDiscount: 21300,
+          proDeliveryDiscount: 21300,
+        },
         {
           alias: "TOTAL_DISCOUNT_PRICE",
           value: 131800,
@@ -76,7 +81,9 @@ export const basketRichSample = {
           id: 3768942,
           is_auto_selected: true,
           is_selected: true,
-          reward_packet: { basketDiscount: { type: "percent", value: 5, cashBack: false, maxDiscount: 1000000 } },
+          reward_packet: {
+            basketDiscount: { type: "percent", value: 5, cashBack: false, maxDiscount: 1000000 },
+          },
         },
       ],
       products: [
@@ -128,10 +135,26 @@ export const reorderSample = {
             containerPrice: 0,
             vat: 10,
             usedToppings: [
-              { id: 6586076, rootOrderProductId: "1885131424", count: 18, title: "<TOPPING_TITLE>", price: 10000, discount: 0, vat: 10 },
+              {
+                id: 6586076,
+                rootOrderProductId: "1885131424",
+                count: 18,
+                title: "<TOPPING_TITLE>",
+                price: 10000,
+                discount: 0,
+                vat: 10,
+              },
             ],
           },
-          { id: 23012496, rootOrderProductId: "1885131424", count: 18, title: "<TOPPING_TITLE>", price: 15000, discount: 0, vat: 10 },
+          {
+            id: 23012496,
+            rootOrderProductId: "1885131424",
+            count: 18,
+            title: "<TOPPING_TITLE>",
+            price: 15000,
+            discount: 0,
+            vat: 10,
+          },
         ],
       },
     ],
@@ -145,7 +168,11 @@ export const pendingEmptySample = {
   status: true,
   data: {
     orders: [],
-    last_not_reviewed_order: { orderCode: "ordcode1", vendorTitle: "Sample Vendor B", orderId: 900000002 },
+    last_not_reviewed_order: {
+      orderCode: "ordcode1",
+      vendorTitle: "Sample Vendor B",
+      orderId: 900000002,
+    },
     pub_sub_token: "redacted.pub.sub",
     show_butler_fab: true,
   },
@@ -168,7 +195,11 @@ export const pendingActiveSample = {
         isDelivered: false,
       },
     ],
-    last_not_reviewed_order: { orderCode: "smplcode", vendorTitle: "Sample Vendor", orderId: 900000001 },
+    last_not_reviewed_order: {
+      orderCode: "smplcode",
+      vendorTitle: "Sample Vendor",
+      orderId: 900000001,
+    },
     pub_sub_token: "redacted.pub.sub",
     show_butler_fab: true,
   },

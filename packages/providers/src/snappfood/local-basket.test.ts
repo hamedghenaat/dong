@@ -3,7 +3,10 @@ import { parseLocalBasket } from "./local-basket.js";
 
 // Real persist:root shape: a JSON object whose `baskets` is itself a JSON string.
 function persistRoot(baskets: unknown): string {
-  return JSON.stringify({ baskets: JSON.stringify(baskets), _persist: { version: -1, rehydrated: true } });
+  return JSON.stringify({
+    baskets: JSON.stringify(baskets),
+    _persist: { version: -1, rehydrated: true },
+  });
 }
 
 describe("parseLocalBasket", () => {
@@ -11,7 +14,9 @@ describe("parseLocalBasket", () => {
     expect(parseLocalBasket(null)).toBeNull();
     expect(parseLocalBasket(persistRoot({}))).toBeNull();
     expect(
-      parseLocalBasket(persistRoot({ "7jrx8m": { vendor: { vendorCode: "7jrx8m" }, products: [] } })),
+      parseLocalBasket(
+        persistRoot({ "7jrx8m": { vendor: { vendorCode: "7jrx8m" }, products: [] } }),
+      ),
     ).toBeNull();
   });
 

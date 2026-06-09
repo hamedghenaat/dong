@@ -47,12 +47,20 @@ export type LoadInvoiceResult =
   | { status: "unsupported-site" }
   | { status: "not-authenticated" }
   | { status: "no-active-order" }
-  | { status: "snapshot-ready"; source: InvoiceSource; snapshot: InvoiceSnapshot; computed: ComputedInvoice }
+  | {
+      status: "snapshot-ready";
+      source: InvoiceSource;
+      snapshot: InvoiceSnapshot;
+      computed: ComputedInvoice;
+    }
   // More than one active (paid, in-progress) order — the UI shows a picker.
   | { status: "multiple-pending"; orders: OrderEntry[] }
   | { status: "error"; message: string };
 
-export async function loadInvoice(deps: LoadInvoiceDeps, pageUrl: string): Promise<LoadInvoiceResult> {
+export async function loadInvoice(
+  deps: LoadInvoiceDeps,
+  pageUrl: string,
+): Promise<LoadInvoiceResult> {
   const provider = deps.resolveProvider(pageUrl);
   if (!provider) return { status: "unsupported-site" };
 
@@ -157,7 +165,8 @@ async function loadPendingOrders(
     if (raw != null) {
       try {
         const result = provider.adapt("pending", raw);
-        if (result.kind === "snapshot") return { entries: [toEntry(result.snapshot)], gotData: true };
+        if (result.kind === "snapshot")
+          return { entries: [toEntry(result.snapshot)], gotData: true };
       } catch {
         // not an order-detail payload; fall through to a live fetch
       }

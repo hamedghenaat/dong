@@ -68,7 +68,7 @@ export function allocate(total: Money, weights: readonly number[]): Money[] {
     remainders[i] = { index: i, frac: exact - floor };
   }
 
-  let leftover = total - allocated; // 0 <= leftover < n for non-negative total
+  const leftover = total - allocated; // 0 <= leftover < n for non-negative total
   // Give the leftover units to the buckets with the largest fractional parts.
   // Ties broken by lower index for determinism.
   remainders.sort((a, b) => b.frac - a.frac || a.index - b.index);

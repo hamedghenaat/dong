@@ -153,7 +153,9 @@ export function SplitEditor(props: SplitEditorProps) {
                       <span className="sd-qty">
                         <button
                           className="sd-stepper"
-                          onClick={() => props.onSetShare(line.lineId, p.id, Math.max(0, Math.ceil(q) - 1))}
+                          onClick={() =>
+                            props.onSetShare(line.lineId, p.id, Math.max(0, Math.ceil(q) - 1))
+                          }
                           disabled={q === 0}
                         >
                           −

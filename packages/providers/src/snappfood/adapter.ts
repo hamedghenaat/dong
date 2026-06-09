@@ -13,9 +13,21 @@
  * Raw provider data never leaks past this module.
  */
 
-import { allocate, type InvoiceSnapshot, type InvoiceLine, type CouponInfo, type SharedCharge } from "@snappdong/core-domain";
+import {
+  allocate,
+  type InvoiceSnapshot,
+  type InvoiceLine,
+  type CouponInfo,
+  type SharedCharge,
+} from "@snappdong/core-domain";
 import { makeGroupingKey } from "../shared/grouping-key.js";
-import type { AdaptResult, InvoiceSource, LocalBasket, PendingOrderRef, VendorInfo } from "../shared/types.js";
+import type {
+  AdaptResult,
+  InvoiceSource,
+  LocalBasket,
+  PendingOrderRef,
+  VendorInfo,
+} from "../shared/types.js";
 import {
   basketResponseSchema,
   reorderResponseSchema,
@@ -136,13 +148,16 @@ export function adaptBasket(raw: unknown): AdaptResult {
   return { kind: "snapshot", snapshot };
 }
 
-function resolveCoupon(couponList: ReturnType<typeof basketResponseSchema.parse>["data"]["basket"]["coupon_list"]): CouponInfo | undefined {
+function resolveCoupon(
+  couponList: ReturnType<typeof basketResponseSchema.parse>["data"]["basket"]["coupon_list"],
+): CouponInfo | undefined {
   const selected = couponList?.find((c) => c.is_selected || c.is_auto_selected) ?? couponList?.[0];
   const discount = selected?.reward_packet?.basketDiscount;
   if (!selected || !discount) return undefined;
   const coupon: CouponInfo = {};
   if (selected.id !== undefined) coupon.id = selected.id;
-  if (discount.type === "percent" && discount.value !== undefined) coupon.percent = discount.value / 100;
+  if (discount.type === "percent" && discount.value !== undefined)
+    coupon.percent = discount.value / 100;
   if (discount.maxDiscount !== undefined) coupon.maxDiscount = discount.maxDiscount;
   return coupon;
 }
@@ -151,7 +166,9 @@ function resolveCoupon(couponList: ReturnType<typeof basketResponseSchema.parse>
 
 function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot {
   const products = order.products ?? [];
-  const roots = products.filter((p) => p.rootOrderProductId === null || p.rootOrderProductId === undefined);
+  const roots = products.filter(
+    (p) => p.rootOrderProductId === null || p.rootOrderProductId === undefined,
+  );
   const attachedByRoot = new Map<string, typeof products>();
   for (const p of products) {
     if (p.rootOrderProductId === null || p.rootOrderProductId === undefined) continue;
@@ -198,10 +215,20 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
 
   const sharedCharges: SharedCharge[] = [];
   if ((order.deliveryFee ?? 0) > 0) {
-    sharedCharges.push({ kind: "delivery", label: "هزینه ارسال", amount: order.deliveryFee!, vatFree: true });
+    sharedCharges.push({
+      kind: "delivery",
+      label: "هزینه ارسال",
+      amount: order.deliveryFee!,
+      vatFree: true,
+    });
   }
   if ((order.serviceFee ?? 0) > 0) {
-    sharedCharges.push({ kind: "service", label: "هزینه خدمات", amount: order.serviceFee!, vatFree: true });
+    sharedCharges.push({
+      kind: "service",
+      label: "هزینه خدمات",
+      amount: order.serviceFee!,
+      vatFree: true,
+    });
   }
 
   return {
@@ -213,7 +240,9 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
     sharedCharges,
     aggregates: {
       ...(order.vatAmount !== undefined ? { vatTotal: order.vatAmount } : {}),
-      ...(order.couponDiscountAmount !== undefined ? { couponDiscountTotal: order.couponDiscountAmount } : {}),
+      ...(order.couponDiscountAmount !== undefined
+        ? { couponDiscountTotal: order.couponDiscountAmount }
+        : {}),
     },
     ...(order.totalPrice !== undefined ? { reportedTotal: order.totalPrice } : {}),
     ...(order.orderId !== undefined ? { orderId: order.orderId } : {}),
@@ -255,7 +284,10 @@ export function adaptLocalBasket(basket: LocalBasket, vendor?: VendorInfo): Adap
 
   const lines: InvoiceLine[] = basket.products.map((p, i) => {
     const unitPrice = p.price ?? 0;
-    const toppingUnit = (p.toppings ?? []).reduce((acc, t) => acc + (t.price ?? 0) * (t.count || 1), 0);
+    const toppingUnit = (p.toppings ?? []).reduce(
+      (acc, t) => acc + (t.price ?? 0) * (t.count || 1),
+      0,
+    );
     const gross = p.count * (unitPrice + toppingUnit);
     const itemDiscount = p.count * (p.unitDiscount ?? 0);
     return {
@@ -281,7 +313,12 @@ export function adaptLocalBasket(basket: LocalBasket, vendor?: VendorInfo): Adap
 
   const sharedCharges: SharedCharge[] = [];
   if ((vendor?.deliveryFee ?? 0) > 0) {
-    sharedCharges.push({ kind: "delivery", label: "هزینه ارسال", amount: vendor!.deliveryFee!, vatFree: true });
+    sharedCharges.push({
+      kind: "delivery",
+      label: "هزینه ارسال",
+      amount: vendor!.deliveryFee!,
+      vatFree: true,
+    });
   }
 
   let coupon: CouponInfo | undefined;
@@ -321,7 +358,12 @@ function looksLikeOrderDetail(raw: unknown): boolean {
   return typeof raw === "object" && raw !== null && "products" in raw && "prices" in raw;
 }
 
-function toPendingRef(o: { orderId: number; code?: string; vendorCode?: string; vendor?: string }): PendingOrderRef {
+function toPendingRef(o: {
+  orderId: number;
+  code?: string;
+  vendorCode?: string;
+  vendor?: string;
+}): PendingOrderRef {
   const ref: PendingOrderRef = { orderId: o.orderId };
   if (o.code) ref.orderCode = o.code;
   if (o.vendorCode) ref.vendorCode = o.vendorCode;
@@ -383,10 +425,20 @@ export function adaptOrderDetail(raw: unknown): AdaptResult {
 
   const sharedCharges: SharedCharge[] = [];
   if ((prices?.deliveryFee ?? 0) > 0) {
-    sharedCharges.push({ kind: "delivery", label: "هزینه ارسال", amount: prices!.deliveryFee!, vatFree: true });
+    sharedCharges.push({
+      kind: "delivery",
+      label: "هزینه ارسال",
+      amount: prices!.deliveryFee!,
+      vatFree: true,
+    });
   }
   if ((prices?.serviceFee ?? 0) > 0) {
-    sharedCharges.push({ kind: "service", label: "هزینه خدمات", amount: prices!.serviceFee!, vatFree: true });
+    sharedCharges.push({
+      kind: "service",
+      label: "هزینه خدمات",
+      amount: prices!.serviceFee!,
+      vatFree: true,
+    });
   }
 
   const snapshot: InvoiceSnapshot = {
@@ -398,7 +450,9 @@ export function adaptOrderDetail(raw: unknown): AdaptResult {
     sharedCharges,
     aggregates: {
       ...(prices?.vatAmount !== undefined ? { vatTotal: prices.vatAmount } : {}),
-      ...(prices?.couponDiscountAmount !== undefined ? { couponDiscountTotal: prices.couponDiscountAmount } : {}),
+      ...(prices?.couponDiscountAmount !== undefined
+        ? { couponDiscountTotal: prices.couponDiscountAmount }
+        : {}),
     },
     ...(prices?.totalPrice !== undefined ? { reportedTotal: prices.totalPrice } : {}),
     ...(detail.order?.orderId !== undefined ? { orderId: detail.order.orderId } : {}),

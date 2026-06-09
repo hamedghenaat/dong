@@ -57,21 +57,44 @@ function renderScreen(s: ReturnType<typeof usePopupStore.getState>): ReactNode {
   switch (s.status) {
     case "init":
     case "loading":
-      return <Shell><Loading /></Shell>;
+      return (
+        <Shell>
+          <Loading />
+        </Shell>
+      );
     case "unsupported-site":
-      return <Shell><UnsupportedSite /></Shell>;
+      return (
+        <Shell>
+          <UnsupportedSite />
+        </Shell>
+      );
     case "permission-required":
-      return <Shell><PermissionRequired onGrant={() => void s.grantPermission()} /></Shell>;
+      return (
+        <Shell>
+          <PermissionRequired onGrant={() => void s.grantPermission()} />
+        </Shell>
+      );
     case "not-authenticated":
-      return <Shell><NotAuthenticated onRetry={() => void s.reload()} /></Shell>;
+      return (
+        <Shell>
+          <NotAuthenticated onRetry={() => void s.reload()} />
+        </Shell>
+      );
     case "no-active-order":
       return (
         <Shell>
-          <NoActiveOrder onRetry={() => void s.reload()} onShowReorders={() => void s.showReorders()} />
+          <NoActiveOrder
+            onRetry={() => void s.reload()}
+            onShowReorders={() => void s.showReorders()}
+          />
         </Shell>
       );
     case "error":
-      return <Shell><ErrorScreen message={s.errorMessage ?? ""} onRetry={() => void s.reload()} /></Shell>;
+      return (
+        <Shell>
+          <ErrorScreen message={s.errorMessage ?? ""} onRetry={() => void s.reload()} />
+        </Shell>
+      );
     case "pending-list":
       return (
         <ReorderList
@@ -106,7 +129,9 @@ function renderScreen(s: ReturnType<typeof usePopupStore.getState>): ReactNode {
           onBack={s.summaryReturn ? s.backFromSummary : undefined}
         />
       ) : (
-        <Shell><Loading /></Shell>
+        <Shell>
+          <Loading />
+        </Shell>
       );
     case "split-editing":
       return s.computed && s.splitResult ? (
@@ -125,10 +150,16 @@ function renderScreen(s: ReturnType<typeof usePopupStore.getState>): ReactNode {
           onBack={s.backToSummary}
         />
       ) : (
-        <Shell><Loading /></Shell>
+        <Shell>
+          <Loading />
+        </Shell>
       );
     default:
-      return <Shell><Loading /></Shell>;
+      return (
+        <Shell>
+          <Loading />
+        </Shell>
+      );
   }
 }
 
