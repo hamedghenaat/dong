@@ -54,6 +54,23 @@ rejects a re-upload of an already-published version.
 - After approval, set visibility (Public / Unlisted) and, if desired, a staged
   percentage rollout.
 
+## Automated deploy (GitHub Actions)
+
+`.github/workflows/ci.yml` runs **test + build** on every branch/PR and, on the
+**`prod`** branch, additionally **uploads & publishes** the zip to the Chrome Web
+Store. Configure these repository **secrets** (Settings → Secrets and variables →
+Actions) — ideally under a `production` environment:
+
+- `CHROME_EXTENSION_ID` — the item id from the dashboard URL.
+- `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN` — OAuth
+  credentials for the Chrome Web Store API.
+
+To obtain the OAuth credentials: in Google Cloud, enable the **Chrome Web Store
+API**, create an **OAuth client (Desktop app)**, then generate a refresh token
+for the scope `https://www.googleapis.com/auth/chromewebstore` (e.g. with
+`chrome-webstore-upload-keys`). The item must already exist (upload once manually
+first). Push to `prod` to ship.
+
 ## Notes / known follow-ups before a wide launch
 - Replace placeholder icons with final artwork.
 - Confirm currency unit (Toman vs Rial) against live data and adjust the formatter
