@@ -76,7 +76,7 @@ export function SplitEditor(props: SplitEditorProps) {
             </span>
           ))}
         </div>
-        <div className="sd-row">
+        <div className="sd-row sd-addrow">
           <input
             className="sd-input"
             value={name}

@@ -108,7 +108,7 @@ export function InvoiceSummary({
         {fa.split.startSplit}
       </button>
       {onShowReorders && (
-        <button className="sd-btn secondary" onClick={onShowReorders}>
+        <button className="sd-btn secondary" onClick={onShowReorders} style={{ marginTop: 8 }}>
           {fa.states.showReorders}
         </button>
       )}

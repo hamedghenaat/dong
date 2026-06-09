@@ -188,11 +188,23 @@ body,
   width: 100%;
 }
 
-/* Pop-out (open in its own window) button, fixed in the corner. */
+/* Add-person row: name input ~65%, button ~35%. */
+.sd-addrow .sd-input {
+  flex: 65 1 0;
+  width: auto;
+}
+
+.sd-addrow .sd-btn.small {
+  flex: 35 1 0;
+  width: auto;
+}
+
+/* Pop-out (open in its own window) button, fixed in the top-left corner. */
 .sd-popout {
   position: fixed;
   top: 8px;
-  inset-inline-start: 8px;
+  left: 8px;
+  right: auto;
   z-index: 10;
   width: 26px;
   height: 26px;

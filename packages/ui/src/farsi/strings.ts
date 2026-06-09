@@ -22,7 +22,7 @@ export const fa = {
     noOrderBody: "یک سبد خرید بسازید یا سفارش در جریان داشته باشید، سپس دوباره امتحان کنید.",
     errorTitle: "خطایی رخ داد",
     retry: "تلاش دوباره",
-    showReorders: "محاسبهٔ سفارش‌های قبلی",
+    showReorders: "محاسبه ی سفارش‌های قبلی",
   },
 
   reorder: {

@@ -306,8 +306,9 @@ export const usePopupStore = create<PopupState>((set, get) => ({
   },
 
   backFromReorders() {
-    // Return to the active-basket summary if we have one; otherwise the empty state.
-    set({ status: get().computed ? "snapshot-ready" : "no-active-order" });
+    // Re-fetch the main current order/basket. (Selecting an order overwrote
+    // `computed` with that order's, so we can't just flip status back to it.)
+    void get().reload();
   },
 
   startSplit() {
