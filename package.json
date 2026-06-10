@@ -13,6 +13,7 @@
   ],
   "scripts": {
     "build": "npm run build --workspace @snappdong/extension",
+    "package": "npm run build && rm -f dangi-dong.zip && cd apps/extension/dist && zip -r ../../../dangi-dong.zip .",
     "dev": "npm run dev --workspace @snappdong/extension",
     "test": "vitest run",
     "test:watch": "vitest",
