@@ -178,20 +178,27 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
     attachedByRoot.set(key, list);
   }
 
+  // `subTotalDiscount` is the authoritative order-level product-discount total.
+  // SnappFood's per-line `discount` fields are per-UNIT components that don't
+  // always sum to it (store/cafe orders report 0 per line yet a non-zero
+  // subTotalDiscount), so when the aggregate is present we prefer it and let the
+  // engine allocate; otherwise we fall back to per-line discounts (× count).
+  const useAggregateDiscount = order.subTotalDiscount !== undefined;
+
   const lines: InvoiceLine[] = roots.map((root, i) => {
     const rootKey = String(root.orderProductId ?? root.id);
     const toppings = root.usedToppings ?? [];
     const addons = attachedByRoot.get(rootKey) ?? [];
 
     let gross = root.count * root.price;
-    let discount = root.discount ?? 0;
+    let discount = (root.discount ?? 0) * root.count;
     for (const t of toppings) {
       gross += t.count * t.price;
-      discount += t.discount ?? 0;
+      discount += (t.discount ?? 0) * t.count;
     }
     for (const a of addons) {
       gross += a.count * a.price;
-      discount += a.discount ?? 0;
+      discount += (a.discount ?? 0) * a.count;
     }
 
     const vatPercent = root.vat ?? 0;
@@ -201,7 +208,7 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
       ...(root.title ? { title: root.title } : {}),
       count: root.count,
       grossLineTotal: gross,
-      itemDiscount: discount,
+      ...(useAggregateDiscount ? {} : { itemDiscount: discount }),
       vatRate: vatPercent / 100,
       taxable: vatPercent > 0,
       groupingKey: makeGroupingKey({
@@ -230,6 +237,14 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
       vatFree: true,
     });
   }
+  if ((order.containerPrice ?? 0) > 0) {
+    sharedCharges.push({
+      kind: "packaging",
+      label: "هزینه بسته‌بندی",
+      amount: order.containerPrice!,
+      vatFree: true,
+    });
+  }
 
   return {
     provider: "snappfood",
@@ -243,6 +258,7 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
       ...(order.couponDiscountAmount !== undefined
         ? { couponDiscountTotal: order.couponDiscountAmount }
         : {}),
+      ...(useAggregateDiscount ? { productDiscountTotal: order.subTotalDiscount } : {}),
     },
     ...(order.totalPrice !== undefined ? { reportedTotal: order.totalPrice } : {}),
     ...(order.orderId !== undefined ? { orderId: order.orderId } : {}),

@@ -140,6 +140,7 @@ const reorderOrder = z
     sumAllDiscount: optNum,
     deliveryFee: optNum,
     serviceFee: optNum,
+    containerPrice: optNum,
     grossDeliveryFee: optNum,
     products: z.array(reorderProduct).optional(),
   })

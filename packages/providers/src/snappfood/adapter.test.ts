@@ -189,6 +189,70 @@ describe("adaptReorderList", () => {
     expect(snapshots[0]!.aggregates.couponDiscountTotal).toBeUndefined();
     expect(snapshots[0]!.sharedCharges).toEqual([]);
   });
+
+  it("reconciles store/cafe orders that report discounts at the order level", () => {
+    // These orders report the product discount via order-level `subTotalDiscount`
+    // (per-line `discount` is 0) and packaging via order-level `containerPrice` —
+    // both must be applied for the per-item total to match SnappFood's totalPrice.
+    const raw = {
+      status: true,
+      data: {
+        orders: [
+          {
+            orderId: 900000003,
+            orderCode: "ordcode4",
+            vendorTitle: "کافه کتاب",
+            totalPrice: 137800,
+            vatAmount: 0,
+            subTotalDiscount: 150000, // discount lives here, NOT on the line
+            couponDiscountAmount: 22500,
+            deliveryFee: 7300,
+            serviceFee: 3000,
+            containerPrice: 0,
+            products: [
+              {
+                id: 31982005,
+                rootOrderProductId: null,
+                count: 1,
+                price: 300000,
+                discount: 0,
+                vat: 0,
+              },
+            ],
+          },
+          {
+            orderId: 900000004,
+            orderCode: "ordcode3",
+            vendorTitle: "بربری",
+            totalPrice: 92100,
+            vatAmount: 0,
+            subTotalDiscount: 0,
+            couponDiscountAmount: null,
+            deliveryFee: 35100,
+            serviceFee: 10000,
+            containerPrice: 7000, // packaging lives at the order level
+            products: [
+              {
+                id: 29916582,
+                rootOrderProductId: null,
+                count: 2,
+                price: 20000,
+                discount: 0,
+                vat: 0,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const snapshots = adaptReorderList(raw);
+    expect(snapshots).toHaveLength(2);
+    for (const s of snapshots) {
+      const computed = computeInvoice(s);
+      expect(computed.reconciled).toBe(true);
+      expect(computed.payableTotal).toBe(s.reportedTotal);
+    }
+  });
 });
 
 describe("adaptPending", () => {
