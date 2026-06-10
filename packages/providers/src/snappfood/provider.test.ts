@@ -31,6 +31,34 @@ describe("resolveBasketId", () => {
   });
 });
 
+describe("reorderRequest", () => {
+  it("requests the history list (page/page_size) without an orderCode", () => {
+    const spec = snappfoodProvider.reorderRequest!({ token: TOKEN, query: {} });
+    expect(spec.url).toContain("/mobile/v1/order/reorder");
+    expect(spec.url).toContain("page=0");
+    expect(spec.url).toContain("page_size=10");
+    expect(spec.url).not.toContain("orderCode");
+  });
+
+  it("drops a stale orderCode leaked from the page's captured query", () => {
+    // Clicking "reorder" on one order makes the page call reorder with an
+    // orderCode; the page hook captures it into ctx.query. It must NOT poison
+    // our list request (which would collapse the history to a single order).
+    const ctx = {
+      token: TOKEN,
+      query: { orderCode: "ordcode2", lat: "35.70000", long: "51.40000", page: "3" },
+    };
+    const spec = snappfoodProvider.reorderRequest!(ctx, 0);
+    expect(spec.url).not.toContain("orderCode");
+    // Session/location params still pass through…
+    expect(spec.url).toContain("lat=35.70000");
+    expect(spec.url).toContain("long=51.40000");
+    // …and our explicit page wins over the leaked one.
+    expect(spec.url).toContain("page=0");
+    expect(spec.url).not.toContain("page=3");
+  });
+});
+
 describe("basketSyncRequest", () => {
   it("targets the derived basket id with a PUT actions body", () => {
     const spec = snappfoodProvider.basketSyncRequest!(

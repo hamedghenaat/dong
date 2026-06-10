@@ -39,8 +39,32 @@ const DEFAULT_QUERY: Record<string, string> = {
   Bonyan: "true",
 };
 
+/**
+ * Query params that belong to a SPECIFIC request the page happened to make
+ * (e.g. clicking "reorder" on one order sends `orderCode`, a paged list sends
+ * `page`/`page_size`). The page hook captures the whole query string of every
+ * observed request, so these leak into `ctx.query`. If we let them through, a
+ * stale `orderCode` would turn our reorder *list* request into a single-order
+ * one (count: 0) — the "سفارشات قبلی" page would collapse to one order. Each
+ * request supplies its own values via `extra`, so we always drop these from the
+ * captured session query.
+ */
+const ENDPOINT_PARAMS = new Set([
+  "orderCode",
+  "page",
+  "page_size",
+  "split_page",
+  "reOrderNewVersion",
+  "fullResponse",
+  "code",
+  "vendorCode",
+]);
+
 function buildUrl(path: string, ctx: SessionContext, extra: Record<string, string> = {}): string {
-  const params = new URLSearchParams({ ...DEFAULT_QUERY, ...ctx.query, ...extra });
+  const sessionQuery = Object.fromEntries(
+    Object.entries(ctx.query ?? {}).filter(([key]) => !ENDPOINT_PARAMS.has(key)),
+  );
+  const params = new URLSearchParams({ ...DEFAULT_QUERY, ...sessionQuery, ...extra });
   return `${ORIGIN}${path}?${params.toString()}`;
 }
 
