@@ -25,7 +25,6 @@ import { resolveProviderByUrl, type InvoiceSource } from "@snappdong/providers";
 import {
   ChromeRequestExecutor,
   ChromeSessionContextProvider,
-  ChromeCapturedPayloadProvider,
   ChromePageLocalStorageReader,
   ChromeKeyValueStore,
   getActiveTabUrl,
@@ -33,6 +32,7 @@ import {
   hasHostPermission,
   requestHostPermission,
 } from "@snappdong/platform";
+import { VIEW_KEY } from "../shared/storage-keys.js";
 
 export type PopupStatus =
   | "init"
@@ -51,7 +51,6 @@ const deps: LoadInvoiceDeps = {
   resolveProvider: resolveProviderByUrl,
   session: new ChromeSessionContextProvider(),
   executor: new ChromeRequestExecutor(),
-  payloads: new ChromeCapturedPayloadProvider(),
   localStorage: new ChromePageLocalStorageReader(),
 };
 
@@ -402,7 +401,6 @@ function upsertShare(
 // Stored in chrome.storage.session: RAM-only, cleared when the browser closes,
 // never written to disk (keeps order data off-disk, matching the privacy model).
 
-const VIEW_KEY = "dd:view";
 const RESTORABLE: PopupStatus[] = [
   "snapshot-ready",
   "split-editing",

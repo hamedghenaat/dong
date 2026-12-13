@@ -2,58 +2,146 @@
  * Background service worker.
  *
  * Responsibilities:
- *  - EXECUTE_REQUEST: perform the authenticated fetch. Auth is the Bearer token
- *    carried in the request headers; `credentials: 'omit'` guarantees NO cookies
- *    are ever sent. Raw payloads are returned to the popup and never persisted
- *    or logged.
- *  - GET_SESSION: ask the active tab's content script for the captured session
- *    (Bearer token + query params). Held only in the content script's memory.
- *  - CLEAR_CACHE: nothing is cached on disk; this is a no-op placeholder kept for
- *    an explicit privacy control.
+ *  - EXECUTE_REQUEST: perform the authenticated fetch. Only read-only HTTPS GET
+ *    requests to snappfood.ir are allowed, and only from extension pages.
+ *    `credentials: 'omit'` guarantees NO cookies are ever sent. Raw payloads are
+ *    returned to the popup and never persisted or logged.
+ *  - Token capture: the Bearer token comes from `chrome.webRequest`
+ *    (observe-only `onSendHeaders`) on SnappFood's own `/mobile/` requests. It is
+ *    kept per tab in RAM and mirrored to `chrome.storage.session` (RAM-only). It is
+ *    dropped on logout, tab close and CLEAR_CACHE. The page and the content script
+ *    never see it.
+ *  - Observed API calls: `chrome.webRequest.onCompleted` tells the worker when
+ *    SnappFood's own basket or pending call succeeds on a tab. The worker then
+ *    refreshes the toolbar badge with its OWN GET and tells the popup to reload.
+ *    No response body from the page is ever used.
+ *  - GET_SESSION: build the session from the captured auth for the active tab plus
+ *    non-secret extras (vendor ids and info) from the content script. The token is
+ *    never cached in the extras cache. Only non-sensitive extras (query params,
+ *    basket and vendor ids) are kept in RAM so they survive page navigations.
+ *  - CLEAR_CACHE: drops the captured auth, the in-memory extras and the persisted
+ *    popup view.
+ *
+ * Every privileged message is checked against its sender. Extension pages may
+ * use the data and fetch messages.
  */
 
 import type {
   RuntimeMessage,
   ExecuteResponse,
   SessionResponse,
-  PayloadsResponse,
   LocalStorageResponse,
+  ExtrasResponse,
+  SessionExtras,
 } from "@snappdong/platform";
 import { getTargetTabId } from "@snappdong/platform";
-import type { RequestSpec, SessionContext } from "@snappdong/providers";
+import { snappfoodProvider, type RequestSpec, type SessionContext } from "@snappdong/providers";
+import { assertAllowedRequest } from "./request-guard.js";
+import { classifyApiCall, isOwnRequest, parseAuthObservation } from "./token-capture.js";
+import { clearAll, forgetTab, getAuth, markBasketSeen, recordObservation } from "./auth-store.js";
+import { badgeFromBasket, badgeFromPending } from "./badge.js";
+import { VIEW_KEY } from "../shared/storage-keys.js";
+
+/** Origin of this extension. Requests it makes itself must be ignored (no loops). */
+const EXTENSION_ORIGIN = chrome.runtime.getURL("").replace(/\/$/, "");
+
+/** Debounce window: SnappFood often fires several calls for one change. */
+const REFRESH_DEBOUNCE_MS = 1500;
+/** Pending debounced refresh per tab. */
+const refreshTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+// --- Top-level listener setup (MV3 requires synchronous registration) ----
+try {
+  chrome.webRequest.onSendHeaders.addListener(
+    (details) => {
+      if (isOwnRequest(details.initiator, EXTENSION_ORIGIN)) return;
+      const obs = parseAuthObservation(details.url, details.requestHeaders);
+      if (obs) void recordObservation(details.tabId, obs);
+    },
+    { urls: ["https://snappfood.ir/mobile/*"] },
+    ["requestHeaders", "extraHeaders"],
+  );
+} catch {
+  // Fallback if extraHeaders is not supported
+  try {
+    chrome.webRequest.onSendHeaders.addListener(
+      (details) => {
+        if (isOwnRequest(details.initiator, EXTENSION_ORIGIN)) return;
+        const obs = parseAuthObservation(details.url, details.requestHeaders);
+        if (obs) void recordObservation(details.tabId, obs);
+      },
+      { urls: ["https://snappfood.ir/mobile/*"] },
+      ["requestHeaders"],
+    );
+  } catch {
+    /* webRequest not available */
+  }
+}
+
+try {
+  chrome.webRequest.onCompleted.addListener(
+    (details) => {
+      if (isOwnRequest(details.initiator, EXTENSION_ORIGIN)) return;
+      if (details.statusCode < 200 || details.statusCode >= 300) return;
+      const kind = classifyApiCall(details.url);
+      if (!kind) return;
+      if (kind === "basket") void markBasketSeen(details.tabId);
+      scheduleRefresh(details.tabId, kind);
+    },
+    { urls: ["https://snappfood.ir/mobile/*"] },
+  );
+} catch {
+  /* webRequest not available */
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  const timer = refreshTimers.get(tabId);
+  if (timer !== undefined) clearTimeout(timer);
+  refreshTimers.delete(tabId);
+  void forgetTab(tabId);
+});
 
 /**
- * In-memory cache (service-worker RAM only, never disk) that survives page
- * navigations. The content script's capture is per-page, so the basketId/vendorId
- * seen on the menu page would be lost when the user navigates; we remember them
- * here so the basket can still be synced from any page.
+ * Non-sensitive session extras, kept in service-worker RAM only (never disk).
+ * They survive page navigations: the content script's capture is per-page, so
+ * the basketId/vendorId seen on the menu page would be lost when the user
+ * navigates. The token is deliberately not part of this cache.
  */
-let sessionCache: SessionContext | null = null;
+let extrasCache: Omit<SessionContext, "token"> = { query: {} };
 
-function mergeSession(fresh: SessionContext | null): SessionContext | null {
-  if (fresh?.token) {
-    const vendorMap = { ...(sessionCache?.vendorMap ?? {}), ...(fresh.vendorMap ?? {}) };
-    const vendorInfo = { ...(sessionCache?.vendorInfo ?? {}), ...(fresh.vendorInfo ?? {}) };
-    sessionCache = {
-      token: fresh.token,
-      query: { ...(sessionCache?.query ?? {}), ...fresh.query },
-      // Keep a previously-seen basketId/vendorId if this page didn't surface one.
-      ...((fresh.basketId ?? sessionCache?.basketId)
-        ? { basketId: fresh.basketId ?? sessionCache?.basketId }
-        : {}),
-      ...((fresh.vendorId ?? sessionCache?.vendorId) !== undefined
-        ? { vendorId: fresh.vendorId ?? sessionCache?.vendorId }
-        : {}),
-      ...(Object.keys(vendorMap).length > 0 ? { vendorMap } : {}),
-      ...(Object.keys(vendorInfo).length > 0 ? { vendorInfo } : {}),
-    };
-  }
-  return sessionCache;
+function mergeSession(fresh: SessionContext): SessionContext {
+  const vendorMap = { ...(extrasCache.vendorMap ?? {}), ...(fresh.vendorMap ?? {}) };
+  const vendorInfo = { ...(extrasCache.vendorInfo ?? {}), ...(fresh.vendorInfo ?? {}) };
+  const basketId = fresh.basketId ?? extrasCache.basketId;
+  const vendorId = fresh.vendorId ?? extrasCache.vendorId;
+  extrasCache = {
+    query: { ...extrasCache.query, ...fresh.query },
+    // Keep a previously-seen basketId/vendorId if this page didn't surface one.
+    ...(basketId ? { basketId } : {}),
+    ...(vendorId !== undefined ? { vendorId } : {}),
+    ...(Object.keys(vendorMap).length > 0 ? { vendorMap } : {}),
+    ...(Object.keys(vendorInfo).length > 0 ? { vendorInfo } : {}),
+  };
+  // The token comes only from `fresh`, which is built from the webRequest capture in this call.
+  return { token: fresh.token, ...extrasCache };
+}
+
+/** True only for pages shipped inside this extension (popup, pop-out, options). */
+function isExtensionPage(sender: chrome.runtime.MessageSender): boolean {
+  return (
+    sender.id === chrome.runtime.id &&
+    typeof sender.url === "string" &&
+    sender.url.startsWith(chrome.runtime.getURL(""))
+  );
 }
 
 chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendResponse) => {
   switch (message.type) {
     case "EXECUTE_REQUEST":
+      if (!isExtensionPage(sender)) {
+        sendResponse({ ok: false, error: "forbidden" } satisfies ExecuteResponse);
+        return false;
+      }
       executeRequest(message.spec)
         .then((data) => sendResponse({ ok: true, data } satisfies ExecuteResponse))
         .catch((err: unknown) =>
@@ -62,36 +150,28 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
       return true; // async response
 
     case "GET_SESSION":
+      if (!isExtensionPage(sender)) return false;
       readActiveTabSession()
         .then((session) => sendResponse({ session } satisfies SessionResponse))
         .catch(() => sendResponse({ session: null } satisfies SessionResponse));
       return true;
 
-    case "GET_PAYLOADS":
-      readActiveTabPayloads()
-        .then((payloads) => sendResponse({ payloads } satisfies PayloadsResponse))
-        .catch(() => sendResponse({ payloads: {} } satisfies PayloadsResponse));
-      return true;
-
     case "GET_LOCAL_STORAGE":
+      if (!isExtensionPage(sender)) return false;
       readActiveTabLocalStorage(message.key)
         .then((value) => sendResponse({ value } satisfies LocalStorageResponse))
         .catch(() => sendResponse({ value: null } satisfies LocalStorageResponse));
       return true;
 
-    case "SET_BADGE": {
-      const tabId = sender.tab?.id;
-      if (tabId !== undefined) {
-        void chrome.action.setBadgeBackgroundColor({ color: "#bb5050", tabId });
-        void chrome.action.setBadgeText({ tabId, text: message.text });
-      }
-      return false;
-    }
-
     case "CLEAR_CACHE":
-      sessionCache = null;
-      sendResponse({ ok: true });
-      return false;
+      if (!isExtensionPage(sender)) return false;
+      extrasCache = { query: {} };
+      void clearAll()
+        .catch(() => undefined)
+        .then(() => chrome.storage.session.remove(VIEW_KEY))
+        .catch(() => undefined)
+        .then(() => sendResponse({ ok: true }));
+      return true; // async response
 
     default:
       return false;
@@ -99,6 +179,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 });
 
 async function executeRequest(spec: RequestSpec): Promise<unknown> {
+  assertAllowedRequest(spec);
   let path = spec.url;
   try {
     path = new URL(spec.url).pathname;
@@ -118,29 +199,94 @@ async function executeRequest(spec: RequestSpec): Promise<unknown> {
   return response.json();
 }
 
-async function readActiveTabSession(): Promise<SessionResponse["session"]> {
-  const tabId = await getTargetTabId();
-  if (tabId === undefined) return sessionCache;
+/**
+ * Debounce per tab, then tell the popup (if open) to reload and refresh the
+ * toolbar badge for that tab.
+ */
+function scheduleRefresh(tabId: number, kind: "basket" | "pending"): void {
+  const pending = refreshTimers.get(tabId);
+  if (pending !== undefined) clearTimeout(pending);
+  refreshTimers.set(
+    tabId,
+    setTimeout(() => {
+      refreshTimers.delete(tabId);
+      try {
+        chrome.runtime.sendMessage(
+          { type: "PAYLOAD_UPDATED", kind },
+          () => void chrome.runtime.lastError,
+        );
+      } catch {
+        /* popup closed: no receiver */
+      }
+      if (tabId >= 0) void refreshBadge(tabId);
+    }, REFRESH_DEBOUNCE_MS),
+  );
+}
+
+/**
+ * Set the badge from the worker's own GET: the basket when one is known, else
+ * the pending list. Any error leaves the badge unchanged.
+ */
+async function refreshBadge(tabId: number): Promise<void> {
   try {
-    const res = (await chrome.tabs.sendMessage(tabId, { type: "READ_SESSION" })) as SessionResponse;
-    return mergeSession(res?.session ?? null);
+    const auth = await getAuth(tabId);
+    if (!auth) return;
+    const ctx: SessionContext = {
+      token: auth.token,
+      query: auth.query,
+      ...(auth.basketId ? { basketId: auth.basketId } : {}),
+    };
+    let text = "";
+    if (auth.basketId) {
+      text = badgeFromBasket(await executeRequest(snappfoodProvider.basketRequest(ctx)));
+    }
+    if (text === "") {
+      text = badgeFromPending(await executeRequest(snappfoodProvider.pendingRequest(ctx)));
+    }
+    await chrome.action.setBadgeBackgroundColor({ color: "#bb5050", tabId });
+    await chrome.action.setBadgeText({ tabId, text });
   } catch {
-    // Content script not present; fall back to whatever we cached earlier.
-    return sessionCache;
+    /* leave the badge unchanged */
   }
 }
 
-async function readActiveTabPayloads(): Promise<PayloadsResponse["payloads"]> {
+/**
+ * Build the session for the active tab. The token comes only from the
+ * webRequest capture for that tab (never from the page or the content script).
+ * Non-secret extras (vendor ids and info) come from the content script when it
+ * is present on the page. `serverBasketActive` is set when SnappFood's own
+ * basket call was seen on the tab. Returns null when nothing is captured.
+ */
+async function readActiveTabSession(): Promise<SessionResponse["session"]> {
   const tabId = await getTargetTabId();
-  if (tabId === undefined) return {};
-  try {
-    const res = (await chrome.tabs.sendMessage(tabId, {
-      type: "READ_PAYLOADS",
-    })) as PayloadsResponse;
-    return res?.payloads ?? {};
-  } catch {
-    return {};
+  const auth = await getAuth(tabId);
+  if (!auth) return null;
+
+  let extras: SessionExtras | null = null;
+  if (tabId !== undefined) {
+    try {
+      const res = (await chrome.tabs.sendMessage(tabId, {
+        type: "READ_SESSION",
+      })) as ExtrasResponse;
+      extras = res?.extras ?? null;
+    } catch {
+      // Content script not present on this page.
+    }
   }
+
+  const fresh: SessionContext = {
+    token: auth.token,
+    query: auth.query,
+    ...(auth.basketId ? { basketId: auth.basketId } : {}),
+    ...(extras?.vendorId !== undefined ? { vendorId: extras.vendorId } : {}),
+    ...(extras?.vendorMap ? { vendorMap: extras.vendorMap } : {}),
+    ...(extras?.vendorInfo ? { vendorInfo: extras.vendorInfo } : {}),
+  };
+  // Not stored in extrasCache: it describes the tab's current state, not a constant.
+  return {
+    ...mergeSession(fresh),
+    ...(auth.basketSeen ? { serverBasketActive: true } : {}),
+  };
 }
 
 async function readActiveTabLocalStorage(key: string): Promise<string | null> {

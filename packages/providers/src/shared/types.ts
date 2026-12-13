@@ -27,6 +27,9 @@ export interface SessionContext {
   vendorMap?: Record<string, number>;
   /** Map of vendorCode -> vendor attributes (id, VAT, delivery) for local compute. */
   vendorInfo?: Record<string, VendorInfo>;
+  /** Set by the platform when SnappFood's own basket call was seen on this tab: the
+   *  server basket is current, so an authenticated GET is exact and beats the local estimate. */
+  serverBasketActive?: boolean;
 }
 
 /** A declarative HTTP request the platform layer will execute. */

@@ -4,20 +4,11 @@
  * these abstractions, never on Chrome APIs.
  */
 
-import type { Provider, RequestSpec, SessionContext, InvoiceSource } from "@snappdong/providers";
+import type { Provider, RequestSpec, SessionContext } from "@snappdong/providers";
 
 /** Executes a declarative request and returns parsed JSON. Implemented by the platform. */
 export interface RequestExecutor {
   execute(spec: RequestSpec): Promise<unknown>;
-}
-
-/**
- * Supplies raw API response payloads captured passively from the live page.
- * Needed for the basket, which the SnappFood PWA reads via a PUT-with-body that
- * we must not replay; we reuse the response the page already received.
- */
-export interface CapturedPayloadProvider {
-  get(source: InvoiceSource): Promise<unknown | null>;
 }
 
 /** Supplies the transient session context (Bearer token + query params) from the live page. */

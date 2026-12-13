@@ -1,41 +1,38 @@
 /**
  * Page-world (MAIN) hook. Runs at document_start inside the page context so it
- * can observe the SnappFood PWA's OWN API calls. It does two things, and NEVER
- * modifies requests:
- *  1. reads the Bearer token from the `Authorization` header (for re-fetching
- *     pending/reorder, which are GETs);
- *  2. captures the RESPONSE body of the basket/pending/reorder calls and
- *     forwards it, so the extension can use exactly what the page already
- *     received. This is essential for the basket, which the PWA reads via a PUT
- *     with an actions body that we must not replay.
+ * can observe the SnappFood PWA's OWN API calls. It NEVER modifies requests and
+ * never reads request headers or tokens. The background worker reads the token
+ * via chrome.webRequest instead.
  *
- * Everything is forwarded to the isolated content script via same-origin
- * `postMessage`; nothing is sent to the network and no token is stored.
+ * It forwards only vendor info (vendorCode -> id, VAT, delivery) harvested from
+ * vendor-bearing responses, the vendorId, and a data-free localStorage ping. It
+ * NEVER forwards response bodies of basket or order calls, and never headers.
+ * Server basket and order data are fetched by the background worker itself.
+ *
+ * All data goes to the isolated content script over a private MessageChannel.
+ * The port is handed over once through a handshake that carries no data. Nothing
+ * is sent to the network and nothing is stored.
  */
 
-const API_RE = /\/mobile\//;
+/** The one channel that carries captured data to the content script. */
+const channel = new MessageChannel();
 
-/** Classify an API URL into the payload kind we care about, or null. */
-function classifyPayload(url: string): "basket" | "pending" | "reorder" | null {
+/** Send a data message over the private port. Never throws into the page. */
+function send(msg: object): void {
   try {
-    const p = new URL(url, location.origin).pathname;
-    if (/\/basket\//.test(p)) return "basket";
-    // userPendingOrders is the pending list; getOrderDetailData is a single
-    // order's full detail (line items) — both feed the "pending" source.
-    if (/userPendingOrders|getOrderDetailData/.test(p)) return "pending";
-    if (/order\/reorder/.test(p)) return "reorder";
+    channel.port1.postMessage(msg);
   } catch {
     /* ignore */
   }
-  return null;
 }
 
-function publishPayload(kind: string, payload: unknown): void {
+/** True for snappfood.ir itself and any of its subdomains. */
+function isSnappfoodUrl(url: string): boolean {
   try {
-    window.postMessage({ source: "snappdong-payload", kind, payload }, location.origin);
-    publishVendorFrom(payload);
+    const host = new URL(url, location.origin).hostname;
+    return host === "snappfood.ir" || host.endsWith(".snappfood.ir");
   } catch {
-    /* ignore */
+    return false;
   }
 }
 
@@ -48,7 +45,7 @@ try {
     const result = originalSetItem.call(this, key, value);
     try {
       if (key === "persist:root") {
-        window.postMessage({ source: "snappdong-localbasket" }, location.origin);
+        send({ source: "snappdong-localbasket" });
       }
     } catch {
       /* never break the page */
@@ -127,19 +124,11 @@ function findSingleVendorId(payload: unknown): number | undefined {
 function publishVendorFrom(payload: unknown): void {
   const infos = findVendorInfos(payload);
   if (Object.keys(infos).length > 0) {
-    try {
-      window.postMessage({ source: "snappdong-vendors", infos }, location.origin);
-    } catch {
-      /* ignore */
-    }
+    send({ source: "snappdong-vendors", infos });
   }
   const single = findSingleVendorId(payload);
   if (single !== undefined) {
-    try {
-      window.postMessage({ source: "snappdong-hook", vendorId: single }, location.origin);
-    } catch {
-      /* ignore */
-    }
+    send({ source: "snappdong-hook", vendorId: single });
   }
 }
 
@@ -149,50 +138,28 @@ function publishVendorFrom(payload: unknown): void {
  */
 const VENDOR_RE = /(vendors-list|\/restaurant|\/vendor|\/basket)/;
 
-function publish(token: string, url: string): void {
+// --- handshake ----------------------------------------------------------
+// The content script may load before or after this hook, so both sides
+// announce themselves with messages that carry no data. The first `ready`
+// from the content script (window-origin only) receives port2 exactly once.
+// Data is queued on port1 until the content script starts its end.
+function onHandshakeReady(event: MessageEvent): void {
+  if (event.source !== window) return;
+  const data = event.data as { source?: unknown } | undefined;
+  if (data?.source !== "snappdong-ready") return;
+  window.removeEventListener("message", onHandshakeReady);
   try {
-    const u = new URL(url, location.origin);
-    const query: Record<string, string> = {};
-    u.searchParams.forEach((value, key) => {
-      query[key] = value;
-    });
-    const basketMatch = u.pathname.match(/\/basket\/([^/?]+)/);
-    window.postMessage(
-      {
-        source: "snappdong-hook",
-        token,
-        query,
-        ...(basketMatch ? { basketId: basketMatch[1] } : {}),
-      },
-      location.origin,
-    );
+    window.postMessage({ source: "snappdong-port" }, location.origin, [channel.port2]);
   } catch {
-    /* ignore malformed URLs */
+    /* ignore */
   }
 }
 
-function stripBearer(value: string): string {
-  return value.replace(/^Bearer\s+/i, "").trim();
-}
-
-function extractAuth(
-  headers: HeadersInit | undefined,
-  input: RequestInfo | URL,
-): string | undefined {
-  let raw: string | null | undefined;
-  if (headers instanceof Headers) raw = headers.get("authorization");
-  else if (Array.isArray(headers))
-    raw = headers.find((h) => h[0]?.toLowerCase() === "authorization")?.[1];
-  else if (headers && typeof headers === "object") {
-    for (const key of Object.keys(headers)) {
-      if (key.toLowerCase() === "authorization") {
-        raw = (headers as Record<string, string>)[key];
-        break;
-      }
-    }
-  }
-  if (!raw && input instanceof Request) raw = input.headers.get("authorization");
-  return raw ? stripBearer(raw) : undefined;
+try {
+  window.addEventListener("message", onHandshakeReady);
+  window.postMessage({ source: "snappdong-offer" }, location.origin);
+} catch {
+  /* ignore */
 }
 
 // --- fetch hook ---------------------------------------------------------
@@ -201,25 +168,15 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   let url = "";
   try {
     url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (url && API_RE.test(url)) {
-      const token = extractAuth(init?.headers, input);
-      if (token) publish(token, url);
-    }
   } catch {
     /* never break the page */
   }
   const promise = originalFetch(input, init);
   try {
-    const kind = url ? classifyPayload(url) : null;
-    if (kind) {
-      void promise
-        .then((res) => res.clone().json())
-        .then((payload) => publishPayload(kind, payload))
-        .catch(() => undefined);
-    } else if (url && VENDOR_RE.test(url)) {
-      // Not a basket/order payload, but a vendor/restaurant/vendors-list call
-      // (possibly under /search/api/, not /mobile/) — scan it for vendorCode->id
-      // pairs so we can derive the basket id.
+    if (url && isSnappfoodUrl(url) && VENDOR_RE.test(url)) {
+      // A vendor/restaurant/vendors-list/basket call (possibly under /search/api/,
+      // not /mobile/): scan it for vendorCode->id pairs so we can derive the
+      // basket id. The response body is only read here, never forwarded.
       void promise
         .then((res) => res.clone().json())
         .then((payload) => publishVendorFrom(payload))
@@ -234,11 +191,9 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response>
 // --- XMLHttpRequest hook ------------------------------------------------
 interface TaggedXHR extends XMLHttpRequest {
   __sdUrl?: string;
-  __sdAuth?: string;
 }
 
 const originalOpen = XMLHttpRequest.prototype.open;
-const originalSetHeader = XMLHttpRequest.prototype.setRequestHeader;
 const originalSend = XMLHttpRequest.prototype.send;
 
 XMLHttpRequest.prototype.open = function (
@@ -251,30 +206,15 @@ XMLHttpRequest.prototype.open = function (
   return (originalOpen as (...a: unknown[]) => void).apply(this, [method, url, ...rest]);
 };
 
-XMLHttpRequest.prototype.setRequestHeader = function (
-  this: TaggedXHR,
-  ...args: Parameters<XMLHttpRequest["setRequestHeader"]>
-) {
-  if (args[0]?.toLowerCase() === "authorization") this.__sdAuth = args[1];
-  return originalSetHeader.apply(this, args);
-};
-
 XMLHttpRequest.prototype.send = function (
   this: TaggedXHR,
   ...args: Parameters<XMLHttpRequest["send"]>
 ) {
   try {
-    if (this.__sdUrl && API_RE.test(this.__sdUrl) && this.__sdAuth) {
-      publish(stripBearer(this.__sdAuth), this.__sdUrl);
-    }
-    const kind = this.__sdUrl ? classifyPayload(this.__sdUrl) : null;
-    const scanVendor = !kind && !!this.__sdUrl && VENDOR_RE.test(this.__sdUrl);
-    if (kind || scanVendor) {
+    if (this.__sdUrl && isSnappfoodUrl(this.__sdUrl) && VENDOR_RE.test(this.__sdUrl)) {
       this.addEventListener("load", () => {
         try {
-          const payload = JSON.parse(this.responseText);
-          if (kind) publishPayload(kind, payload);
-          else publishVendorFrom(payload);
+          publishVendorFrom(JSON.parse(this.responseText));
         } catch {
           /* non-JSON or parse error — ignore */
         }

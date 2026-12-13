@@ -59,6 +59,18 @@ describe("reorderRequest", () => {
   });
 });
 
+describe("basket id validation", () => {
+  it("ignores a captured basketId that does not match the basket-id pattern", () => {
+    const spec = snappfoodProvider.basketRequest!({
+      token: TOKEN,
+      query: {},
+      basketId: "../../x",
+    });
+    expect(spec.url).toContain("/mobile/v2/basket/?");
+    expect(spec.url).not.toContain("..");
+  });
+});
+
 describe("basketSyncRequest", () => {
   it("targets the derived basket id with a PUT actions body", () => {
     const spec = snappfoodProvider.basketSyncRequest!(

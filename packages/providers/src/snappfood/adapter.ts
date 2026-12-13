@@ -33,6 +33,8 @@ import {
   reorderResponseSchema,
   pendingOrdersResponseSchema,
   orderDetailResponseSchema,
+  type BasketObject,
+  type BasketResponse,
   type ReorderOrder,
 } from "./schemas.js";
 
@@ -40,8 +42,14 @@ const FALLBACK_VENDOR_NAME = "فروشنده";
 
 // --- Basket -------------------------------------------------------------
 
+/** The basket object, whether SnappFood wrapped it in `data.basket` or sent it flat. */
+function unwrapBasket(data: BasketResponse["data"]): BasketObject {
+  if ("basket" in data && data.basket) return data.basket as BasketObject;
+  return data as BasketObject;
+}
+
 export function adaptBasket(raw: unknown): AdaptResult {
-  const basket = basketResponseSchema.parse(raw).data.basket;
+  const basket = unwrapBasket(basketResponseSchema.parse(raw).data);
   const prices = basket.prices ?? [];
   const priceOf = (alias: string) => prices.find((p) => p.alias === alias);
   const detailOf = (alias: string) =>
@@ -131,6 +139,15 @@ export function adaptBasket(raw: unknown): AdaptResult {
     delivery > 0 || prices.some((p) => p.alias === "DELIVERY_PRICE")
       ? [{ kind: "delivery", label: "هزینه ارسال", amount: delivery, vatFree: true }]
       : [];
+  const serviceFee = priceOf("SERVICE_FEE")?.value ?? 0;
+  if (serviceFee > 0) {
+    sharedCharges.push({
+      kind: "service",
+      label: "هزینه خدمات",
+      amount: serviceFee,
+      vatFree: true,
+    });
+  }
 
   const snapshot: InvoiceSnapshot = {
     provider: "snappfood",
@@ -148,9 +165,7 @@ export function adaptBasket(raw: unknown): AdaptResult {
   return { kind: "snapshot", snapshot };
 }
 
-function resolveCoupon(
-  couponList: ReturnType<typeof basketResponseSchema.parse>["data"]["basket"]["coupon_list"],
-): CouponInfo | undefined {
+function resolveCoupon(couponList: BasketObject["coupon_list"]): CouponInfo | undefined {
   const selected = couponList?.find((c) => c.is_selected || c.is_auto_selected) ?? couponList?.[0];
   const discount = selected?.reward_packet?.basketDiscount;
   if (!selected || !discount) return undefined;

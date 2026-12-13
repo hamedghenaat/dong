@@ -3,7 +3,6 @@
 export type {
   RequestExecutor,
   SessionContextProvider,
-  CapturedPayloadProvider,
   PageLocalStorageReader,
   KeyValueStore,
   ProviderResolver,

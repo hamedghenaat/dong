@@ -5,7 +5,6 @@ export { ChromeKeyValueStore } from "./chrome-storage.js";
 export {
   ChromeRequestExecutor,
   ChromeSessionContextProvider,
-  ChromeCapturedPayloadProvider,
   ChromePageLocalStorageReader,
   getActiveTabUrl,
   getTargetTab,

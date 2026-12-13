@@ -49,6 +49,8 @@ rejects a re-upload of an already-published version.
   - `storage` — save local-only preferences, people names, and split sessions.
   - `scripting` — inject the read-only content script into snappfood.ir after the
     user grants access.
+  - `webRequest` — observe (read-only) the Authorization header of SnappFood's own
+    `/mobile/` API requests so the token never passes through page JavaScript.
   - Host `https://snappfood.ir/*` — read the user's own basket/order to compute the
     invoice; requested optionally, on first use.
 - **Data usage**: declare that **no** user data is collected, sold, or transferred

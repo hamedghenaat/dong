@@ -16,16 +16,6 @@ export interface CapturedSessionMessage {
   basketId?: string;
 }
 
-/** Sent by the page-world hook with a captured API RESPONSE body. */
-export interface CapturedPayloadMessage {
-  source: "snappdong-payload";
-  kind: InvoiceSource;
-  payload: unknown;
-}
-
-/** Raw payloads captured from the page, by source. */
-export type CapturedPayloads = Partial<Record<InvoiceSource, unknown>>;
-
 /** popup -> background: execute an authenticated request via the active tab session. */
 export interface ExecuteRequestMessage {
   type: "EXECUTE_REQUEST";
@@ -37,49 +27,29 @@ export interface GetSessionMessage {
   type: "GET_SESSION";
 }
 
-/** popup -> background: read API response payloads captured on the active tab. */
-export interface GetPayloadsMessage {
-  type: "GET_PAYLOADS";
-}
-
 /** popup -> background: read a localStorage key from the active tab's page. */
 export interface GetLocalStorageMessage {
   type: "GET_LOCAL_STORAGE";
   key: string;
 }
 
-/** popup/options -> background: drop any in-memory cached session/payloads. */
+/** popup/options -> background: drop the captured auth and cached session extras. */
 export interface ClearCacheMessage {
   type: "CLEAR_CACHE";
 }
 
 /**
- * content -> background: set the toolbar badge for the sender's tab. Sent when an
- * active basket/order is captured so the icon shows there's something to split.
- * Empty text clears the badge.
- */
-export interface SetBadgeMessage {
-  type: "SET_BADGE";
-  text: string;
-}
-
-/**
- * content -> popup: a fresh API payload was captured (e.g. the basket changed
- * after an add-to-cart). The popup, if open, re-loads so totals update live.
+ * background/content -> popup: SnappFood data changed; re-load. Sent after the
+ * worker sees a basket or pending call complete, and on a local-basket change.
  */
 export interface PayloadUpdatedMessage {
   type: "PAYLOAD_UPDATED";
   kind: InvoiceSource;
 }
 
-/** background -> content (isolated world): please report the latest session. */
+/** background -> content (isolated world): please report non-secret session extras (never the token). */
 export interface ReadSessionMessage {
   type: "READ_SESSION";
-}
-
-/** background -> content (isolated world): please report captured payloads. */
-export interface ReadPayloadsMessage {
-  type: "READ_PAYLOADS";
 }
 
 /** background -> content (isolated world): read a localStorage key from the page. */
@@ -91,16 +61,15 @@ export interface ReadLocalStorageMessage {
 export type RuntimeMessage =
   | ExecuteRequestMessage
   | GetSessionMessage
-  | GetPayloadsMessage
   | GetLocalStorageMessage
   | ClearCacheMessage
-  | SetBadgeMessage
   | PayloadUpdatedMessage
   | ReadSessionMessage
-  | ReadPayloadsMessage
   | ReadLocalStorageMessage;
 
 export type ExecuteResponse = { ok: true; data: unknown } | { ok: false; error: string };
 export type SessionResponse = { session: SessionContext | null };
-export type PayloadsResponse = { payloads: CapturedPayloads };
+/** Non-secret session details the content script observed (never the token). */
+export type SessionExtras = Pick<SessionContext, "vendorId" | "vendorMap" | "vendorInfo">;
+export type ExtrasResponse = { extras: SessionExtras | null };
 export type LocalStorageResponse = { value: string | null };

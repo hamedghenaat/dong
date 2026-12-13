@@ -106,6 +106,37 @@ export const basketRichSample = {
   },
 } as const;
 
+// Real flat GET `/mobile/v2/basket/<id>?fullResponse=true`: the basket object is
+// `data` itself (no `data.basket`). Products carry no title or VAT. Reconciles:
+// TOTAL_PRICE 659500 − discount 164875 + VAT 51362 + delivery 19000 + service 7500
+// = total 572487.
+export const basketFlatGetSample = {
+  status: true,
+  data: {
+    id: "user-1000000066442",
+    isBasketValid: true,
+    isSpecial: true,
+    prices: [
+      { alias: "TOTAL_PRICE", value: 659500 },
+      { alias: "VAT_PRICE", value: 51362 },
+      { alias: "DELIVERY_PRICE", value: 19000 },
+      { alias: "FOOD_PRO_SUBSCRIPTION", value: 0 },
+      { alias: "SERVICE_FEE", value: 7500 },
+      {
+        alias: "TOTAL_DISCOUNT_PRICE",
+        value: 164875,
+        details: [{ alias: "TOTAL_PRODUCT_DISCOUNT", value: 164875 }],
+      },
+    ],
+    total: 572487,
+    coupon_list: [],
+    products: [
+      { id: 38451359, isSpecial: true, count: 1, price: 659500, discount: 164875, toppings: [] },
+    ],
+    vendor: { id: 443818, name: "Sample Vendor" },
+  },
+} as const;
+
 export const reorderSample = {
   status: true,
   data: {

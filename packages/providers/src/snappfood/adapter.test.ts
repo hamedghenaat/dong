@@ -14,6 +14,7 @@ import { snappfoodProvider } from "./provider.js";
 import {
   basketSample,
   basketRichSample,
+  basketFlatGetSample,
   reorderSample,
   pendingEmptySample,
   pendingActiveSample,
@@ -77,6 +78,30 @@ describe("adaptBasket (rich real payload)", () => {
     expect(computed.vatTotal).toBe(143592);
     expect(computed.payableTotal).toBe(1579517);
     expect(computed.reconciled).toBe(true);
+  });
+});
+
+describe("adaptBasket (flat GET shape, live capture)", () => {
+  it("reads the flat basket object and reconciles to the server total (golden)", () => {
+    const result = adaptBasket(basketFlatGetSample);
+    if (result.kind !== "snapshot") throw new Error("expected snapshot");
+
+    const computed = computeInvoice(result.snapshot);
+    expect(computed.subtotalGross).toBe(659500);
+    expect(computed.itemDiscountTotal).toBe(164875);
+    expect(computed.vatTotal).toBe(51362);
+    expect(computed.payableTotal).toBe(572487);
+    expect(computed.reconciled).toBe(true);
+  });
+
+  it("adds the service fee as a shared charge alongside delivery", () => {
+    const result = adaptBasket(basketFlatGetSample);
+    if (result.kind !== "snapshot") throw new Error("expected snapshot");
+    expect(result.snapshot.sharedCharges).toEqual([
+      { kind: "delivery", label: "هزینه ارسال", amount: 19000, vatFree: true },
+      { kind: "service", label: "هزینه خدمات", amount: 7500, vatFree: true },
+    ]);
+    expect(result.snapshot.reportedTotal).toBe(572487);
   });
 });
 

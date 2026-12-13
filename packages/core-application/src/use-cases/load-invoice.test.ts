@@ -5,6 +5,18 @@ import type { RequestExecutor, SessionContextProvider } from "../ports.js";
 
 const session: SessionContextProvider = { get: async () => ({ token: "t", query: {} }) };
 
+const estimateStorage = JSON.stringify({
+  baskets: JSON.stringify({
+    "7jrx8m": {
+      vendor: { vendorCode: "7jrx8m" },
+      updatedAt: 2,
+      products: [
+        { id: 31425111, count: 1, price: 999999, productTitle: "Local Estimate", toppings: [] },
+      ],
+    },
+  }),
+});
+
 function depsWith(executor: RequestExecutor): LoadInvoiceDeps {
   return { resolveProvider: resolveProviderByUrl, session, executor };
 }
@@ -91,18 +103,35 @@ describe("loadInvoice", () => {
     expect(result.computed.vatTotal).toBe(151150);
   });
 
-  it("prefers a captured server basket (exact) over the local estimate", async () => {
-    const persist = JSON.stringify({
-      baskets: JSON.stringify({
-        "7jrx8m": {
-          vendor: { vendorCode: "7jrx8m" },
-          updatedAt: 2,
-          products: [
-            { id: 31425111, count: 1, price: 999999, productTitle: "Local Estimate", toppings: [] },
-          ],
+  it("uses the server basket (exact) over the local estimate when serverBasketActive", async () => {
+    const deps: LoadInvoiceDeps = {
+      resolveProvider: resolveProviderByUrl,
+      session: {
+        get: async () => ({
+          token: "t",
+          query: {},
+          serverBasketActive: true,
+          vendorInfo: { "7jrx8m": { id: 443818, tax: 10 } },
+        }),
+      },
+      executor: {
+        execute: async (spec) => {
+          if (spec.url.includes("/mobile/v2/basket/")) return snappfoodFixtures.basketRichSample;
+          throw new Error("unexpected request");
         },
-      }),
-    });
+      },
+      localStorage: { read: async () => estimateStorage },
+    };
+    const result = await loadInvoice(deps, "https://snappfood.ir/restaurant/menu/x");
+    expect(result.status).toBe("snapshot-ready");
+    if (result.status !== "snapshot-ready") return;
+    expect(result.source).toBe("basket");
+    // The exact server basket reconciles to 1,579,517 (not the local estimate).
+    expect(result.computed.payableTotal).toBe(1579517);
+    expect(result.computed.reconciled).toBe(true);
+  });
+
+  it("keeps the local estimate without serverBasketActive and makes no basket call", async () => {
     const deps: LoadInvoiceDeps = {
       resolveProvider: resolveProviderByUrl,
       session: {
@@ -114,18 +143,16 @@ describe("loadInvoice", () => {
       },
       executor: {
         execute: async () => {
-          throw new Error("should not fetch");
+          throw new Error("should not fetch when a local basket exists");
         },
       },
-      payloads: { get: async (s) => (s === "basket" ? snappfoodFixtures.basketRichSample : null) },
-      localStorage: { read: async () => persist },
+      localStorage: { read: async () => estimateStorage },
     };
     const result = await loadInvoice(deps, "https://snappfood.ir/restaurant/menu/x");
     expect(result.status).toBe("snapshot-ready");
     if (result.status !== "snapshot-ready") return;
-    // The exact captured basket reconciles to 1,579,517 (not the local estimate).
-    expect(result.computed.payableTotal).toBe(1579517);
-    expect(result.computed.reconciled).toBe(true);
+    expect(result.source).toBe("basket");
+    expect(result.computed.subtotalGross).toBe(999999);
   });
 
   it("returns multiple-pending when there is more than one active order", async () => {
@@ -161,6 +188,52 @@ describe("loadInvoice", () => {
     expect(result.orders.map((o) => o.snapshot.orderCode).sort()).toEqual(["aaa", "bbb"]);
   });
 
+  it("enriches the flat server basket with product titles from localStorage", async () => {
+    const localPersist = JSON.stringify({
+      baskets: JSON.stringify({
+        "7jrx8m": {
+          vendor: { vendorCode: "7jrx8m" },
+          updatedAt: 2,
+          products: [
+            {
+              id: 38451359,
+              count: 1,
+              price: 659500,
+              productTitle: "Burger",
+              toppings: [],
+            },
+          ],
+        },
+      }),
+    });
+    const deps: LoadInvoiceDeps = {
+      resolveProvider: resolveProviderByUrl,
+      session: {
+        get: async () => ({
+          token: "t",
+          query: {},
+          serverBasketActive: true,
+        }),
+      },
+      executor: {
+        execute: async (spec) => {
+          if (spec.url.includes("/mobile/v2/basket/")) return snappfoodFixtures.basketFlatGetSample;
+          throw new Error("unexpected request");
+        },
+      },
+      localStorage: { read: async () => localPersist },
+    };
+    const result = await loadInvoice(deps, "https://snappfood.ir/checkout");
+    expect(result.status).toBe("snapshot-ready");
+    if (result.status !== "snapshot-ready") return;
+    // Golden: flat basket total reconciles to 572487 with service fee
+    expect(result.computed.payableTotal).toBe(572487);
+    expect(result.computed.reconciled).toBe(true);
+    // The line now has the title from localStorage
+    const line = result.snapshot.lines[0]!;
+    expect(line.title).toBe("Burger");
+  });
+
   it("resolves an active pending order via its detail (pending list -> getOrderDetailData)", async () => {
     const executor: RequestExecutor = {
       execute: async (spec) => {
@@ -181,7 +254,7 @@ describe("loadInvoice", () => {
     expect(result.computed.reconciled).toBe(true);
   });
 
-  it("uses a captured basket payload (no token, no fetch needed)", async () => {
+  it("returns not-authenticated with no token and no local basket, without fetching", async () => {
     const executor: RequestExecutor = {
       execute: async () => {
         throw new Error("should not fetch");
@@ -191,13 +264,9 @@ describe("loadInvoice", () => {
       resolveProvider: resolveProviderByUrl,
       session: { get: async () => null }, // no token
       executor,
-      payloads: { get: async (s) => (s === "basket" ? snappfoodFixtures.basketSample : null) },
     };
     const result = await loadInvoice(deps, "https://snappfood.ir/restaurant/menu/x");
-    expect(result.status).toBe("snapshot-ready");
-    if (result.status !== "snapshot-ready") return;
-    expect(result.source).toBe("basket");
-    expect(result.computed.payableTotal).toBe(642200);
+    expect(result.status).toBe("not-authenticated");
   });
 
   it("surfaces executor errors as an error result", async () => {

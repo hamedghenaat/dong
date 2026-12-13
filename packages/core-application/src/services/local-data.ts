@@ -16,13 +16,10 @@ const KEYS = {
 export interface Preferences {
   /** Default allocation mode for shared VAT-free charges. */
   sharedMode: SharedAllocationMode;
-  /** Short-lived in-memory cache toggle (off = never cache payloads). */
-  allowSessionCache: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   sharedMode: "equal",
-  allowSessionCache: false,
 };
 
 export interface SavedSplitSession {

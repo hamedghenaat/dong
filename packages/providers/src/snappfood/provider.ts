@@ -30,6 +30,9 @@ import { parseLocalBasket } from "./local-basket.js";
 
 const ORIGIN = "https://snappfood.ir";
 
+/** Basket ids are letters, digits and hyphens only. Anything else is ignored. */
+const BASKET_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
+
 /** Default query params SnappFood expects; real per-session params override these. */
 const DEFAULT_QUERY: Record<string, string> = {
   optionalClient: "PWA",
@@ -98,7 +101,7 @@ export function decodeUserId(token: string): string | undefined {
  * undefined when it can't be determined.
  */
 export function resolveBasketId(ctx: SessionContext, vendorCode?: string): string | undefined {
-  if (ctx.basketId) return ctx.basketId;
+  if (ctx.basketId && BASKET_ID_RE.test(ctx.basketId)) return ctx.basketId;
   const userId = decodeUserId(ctx.token);
   if (!userId) return undefined;
   const vendorId =
@@ -120,7 +123,7 @@ export const snappfoodProvider: Provider = {
 
   basketRequest(ctx: SessionContext): RequestSpec {
     const id = resolveBasketId(ctx);
-    const path = id ? `/mobile/v2/basket/${id}` : "/mobile/v2/basket/";
+    const path = id ? `/mobile/v2/basket/${encodeURIComponent(id)}` : "/mobile/v2/basket/";
     return {
       url: buildUrl(path, ctx, { fullResponse: "true" }),
       method: "GET",
@@ -130,7 +133,7 @@ export const snappfoodProvider: Provider = {
 
   basketSyncRequest(ctx: SessionContext, basket: LocalBasket): RequestSpec {
     const id = resolveBasketId(ctx, basket.vendorCode);
-    const path = id ? `/mobile/v2/basket/${id}` : "/mobile/v2/basket/";
+    const path = id ? `/mobile/v2/basket/${encodeURIComponent(id)}` : "/mobile/v2/basket/";
     // Same action sequence the PWA sends when you open your cart. clearProducts
     // then setProducts makes the server basket exactly match the local one.
     const actions: Array<{ action: string; argument: unknown }> = [

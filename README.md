@@ -6,9 +6,9 @@ item discounts, basket coupons, VAT (calculated _after_ discounts), and VAT-free
 shared charges like delivery — and lets you **split the invoice between people**.
 
 Everything runs **locally**. No backend, no cloud sync, no telemetry. The
-SnappFood session Bearer token is used **in memory only and never stored**, and
-authenticated requests are sent with `credentials: 'omit'` so **no cookies** are
-involved.
+SnappFood session Bearer token is captured by the background worker from the
+browser's own network requests (observe-only), kept **in memory only** (never
+written to disk), and never passed through page JavaScript.
 
 ## Features
 

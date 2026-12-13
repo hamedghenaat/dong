@@ -5,14 +5,16 @@ is organized and how to work in it.
 
 ## Principles
 
-- **Privacy first.** No backend, no telemetry, no cloud sync. Tokens live in memory
-  only and are never persisted; authenticated requests use `credentials: 'omit'`.
+- **Privacy first.** No backend, no telemetry, no cloud sync. The Bearer token is
+  read by the background worker from the browser's network requests (observe-only),
+  kept in memory only (never persisted), per tab, and removed on logout/tab close.
+  Authenticated requests use `credentials: 'omit'`.
 - **Pure core.** Billing/tax/split logic is framework-free and deterministic — no
   Chrome APIs, no network, integer money math only.
 - **Provider isolation.** Raw provider payloads are validated and normalized inside
   the provider layer and never leak into the domain or UI.
-- **Minimum permissions.** `storage`, `scripting`, `activeTab`, and optional host
-  access to `snappfood.ir` only.
+- **Minimum permissions.** `storage`, `scripting`, `activeTab`, `webRequest`
+  (observe-only), and optional host access to `snappfood.ir` only.
 
 ## Getting started
 
@@ -60,7 +62,7 @@ packages/
 
   platform/                  Chrome implementations of the application ports
     src/messaging.ts         Typed runtime message protocol
-    src/chrome-gateway.ts    Executor / session / payload / localStorage providers
+    src/chrome-gateway.ts    Executor / session / localStorage providers
     src/chrome-storage.ts    chrome.storage.local KeyValueStore
     src/permissions.ts       Optional host-permission helpers
 
@@ -85,15 +87,25 @@ on `core-application`; only `apps/extension` wires in Chrome specifics.
 ## How data flows at runtime
 
 1. The page-world hook (`content/page-hook.ts`, MAIN world) observes SnappFood's own
-   API calls — reading the Bearer token, capturing basket/order responses, and
-   harvesting `vendorCode → {id, VAT, delivery}` — without modifying any request.
-2. The isolated content script holds that capture in memory and answers the
-   background worker.
-3. The background worker performs authenticated fetches (`credentials: 'omit'`),
-   caches the session across navigations, reads the page's `localStorage`, and sets
-   the toolbar badge.
-4. The popup's use-cases resolve the provider, build the normalized
-   `InvoiceSnapshot`, run the pure `computeInvoice` / `computeSplit`, and render.
+   API responses only to harvest vendor details (`vendorCode → {id, VAT, delivery}`)
+   and the vendor id. It forwards no response bodies of basket or order calls, and it
+   never reads or modifies requests or headers.
+2. The isolated content script relays non-secret vendor details to the background
+   worker. The hook and the content script talk over a private `MessageChannel`,
+   set up by a handshake that carries no data. A data-free ping reports local basket
+   changes.
+3. The background worker reads the Bearer token from SnappFood's own API requests
+   using `chrome.webRequest` (observe-only, non-blocking), keeps only non-sensitive
+   session details (query params, basket and vendor ids) in memory per tab, and
+   never caches the token. It also observes (`onCompleted`) when SnappFood's own
+   basket or pending call succeeds. It then makes its own read-only GET to
+   `snappfood.ir` (`credentials: 'omit'`) to refresh the toolbar badge, and tells the
+   popup to reload. It reads the page's `localStorage` for the local basket estimate.
+4. The popup's use-cases fetch the basket or pending orders through the worker, build
+   the normalized `InvoiceSnapshot`, run the pure `computeInvoice` / `computeSplit`,
+   and render. The invoice source order is: (a) the server basket, exact, when
+   SnappFood's basket call was seen on the tab; (b) the local basket estimate; (c) the
+   server basket GET; (d) pending orders, with each order's detail fetched.
 
 ## Adding a new provider
 

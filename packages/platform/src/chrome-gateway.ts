@@ -7,16 +7,10 @@
 import type {
   RequestExecutor,
   SessionContextProvider,
-  CapturedPayloadProvider,
   PageLocalStorageReader,
 } from "@snappdong/core-application";
-import type { RequestSpec, SessionContext, InvoiceSource } from "@snappdong/providers";
-import type {
-  ExecuteResponse,
-  SessionResponse,
-  PayloadsResponse,
-  LocalStorageResponse,
-} from "./messaging.js";
+import type { RequestSpec, SessionContext } from "@snappdong/providers";
+import type { ExecuteResponse, SessionResponse, LocalStorageResponse } from "./messaging.js";
 
 async function send<T>(message: unknown): Promise<T> {
   return (await chrome.runtime.sendMessage(message)) as T;
@@ -34,13 +28,6 @@ export class ChromeSessionContextProvider implements SessionContextProvider {
   async get(): Promise<SessionContext | null> {
     const res = await send<SessionResponse>({ type: "GET_SESSION" });
     return res.session;
-  }
-}
-
-export class ChromeCapturedPayloadProvider implements CapturedPayloadProvider {
-  async get(source: InvoiceSource): Promise<unknown | null> {
-    const res = await send<PayloadsResponse>({ type: "GET_PAYLOADS" });
-    return res.payloads?.[source] ?? null;
   }
 }
 

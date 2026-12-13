@@ -7,6 +7,9 @@ import pkg from "../package.json";
  *  - `scripting` to (re)inject content scripts after the user grants access
  *  - `activeTab` so opening the popup can read ONLY the current tab's URL (to
  *    detect snappfood.ir) without the broad `tabs` history permission
+ *  - `webRequest` (observe-only, no blocking) reads the Authorization header of
+ *    SnappFood's own /mobile/ API calls so the token never passes through page
+ *    JavaScript.
  *  - host access is OPTIONAL and limited to snappfood.ir; requested on first use,
  *    never all-sites.
  *
@@ -39,7 +42,7 @@ export default defineManifest({
     service_worker: "src/background/index.ts",
     type: "module",
   },
-  permissions: ["storage", "scripting", "activeTab"],
+  permissions: ["storage", "scripting", "activeTab", "webRequest"],
   optional_host_permissions: ["https://snappfood.ir/*"],
   content_scripts: [
     {

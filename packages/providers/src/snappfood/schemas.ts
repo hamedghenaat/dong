@@ -73,28 +73,31 @@ const couponEntry = z
   })
   .passthrough();
 
+const basketObject = z
+  .object({
+    id: z.string().optional(),
+    isBasketValid: z.boolean().optional(),
+    isSpecial: z.boolean().optional(),
+    prices: z.array(priceEntry).optional(),
+    total: z.number().optional(),
+    coupon_list: z.array(couponEntry).optional(),
+    products: z.array(basketProduct).optional(),
+    vendor: z
+      .object({ id: z.union([z.number(), z.string()]), name: z.string() })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+export type BasketObject = z.infer<typeof basketObject>;
+
+// Two shapes carry the same basket object: the captured PUT response wraps it as
+// `data.basket`, while GET `/mobile/v2/basket/{id}?fullResponse=true` returns it
+// flat as `data`. The wrapped form is tried first.
 export const basketResponseSchema = z
   .object({
     status: z.boolean().optional(),
-    data: z
-      .object({
-        basket: z
-          .object({
-            id: z.string().optional(),
-            isBasketValid: z.boolean().optional(),
-            isSpecial: z.boolean().optional(),
-            prices: z.array(priceEntry).optional(),
-            total: z.number().optional(),
-            coupon_list: z.array(couponEntry).optional(),
-            products: z.array(basketProduct).optional(),
-            vendor: z
-              .object({ id: z.union([z.number(), z.string()]), name: z.string() })
-              .passthrough()
-              .optional(),
-          })
-          .passthrough(),
-      })
-      .passthrough(),
+    data: z.union([z.object({ basket: basketObject }).passthrough(), basketObject]),
   })
   .passthrough();
 
