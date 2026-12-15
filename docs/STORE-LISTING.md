@@ -3,19 +3,14 @@
 ## 1. Build & package
 
 ```bash
-npm install
-npm run icons --workspace @snappdong/extension   # only needed after changing the logo
-npm test && npm run typecheck                     # green before shipping
-npm run build                                     # outputs apps/extension/dist
-( cd apps/extension/dist && zip -r ../../../dong.zip . )   # manifest.json at zip root
+npm ci
+npm run lint && npm run format:check && npm run typecheck
+npm test && node --test .github/scripts/publish.test.mjs
+npm run package
+node .github/scripts/check-zip.mjs
 ```
 
-Verify the zip has `manifest.json` at its root (not nested in a folder):
-`unzip -l dong.zip | grep manifest.json` should show `manifest.json`, not
-`dist/manifest.json`.
-
-Bump the version in `apps/extension/package.json` before each upload — the store
-rejects a re-upload of an already-published version.
+The version comes from `apps/extension/package.json`. Use a higher version for each new upload and keep `package-lock.json` in sync.
 
 ## 2. Assets to prepare
 
@@ -27,8 +22,7 @@ rejects a re-upload of an already-published version.
 
 ## 3. Developer account
 
-- Register at the Chrome Web Store Developer Dashboard
-  (https://chrome.google.com/webstore/devconsole) and pay the **one-time $5** fee.
+Use the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) with two-step verification enabled.
 
 ## 4. Create the item & upload
 
@@ -56,33 +50,30 @@ rejects a re-upload of an already-published version.
 - **Data usage**: declare that **no** user data is collected, sold, or transferred
   off the device. Provide the privacy-policy URL.
 
-## 6. Submit & publish
+## 6. First submission
 
-- Submit for review. MV3 + optional host permissions + no broad host access usually
-  means a lighter review (a few hours to a few days).
-- After approval, set visibility (Public / Unlisted) and, if desired, a staged
-  percentage rollout.
+Complete the store listing, privacy disclosures and distribution settings in the dashboard. Submit the first uploaded ZIP there for review. Google requires a dashboard upload to create an item. If you already uploaded 1.0.0, use a higher version for the next production upload.
 
-## Automated deploy (GitHub Actions)
+## Automated updates
 
-`.github/workflows/ci.yml` runs **test + build** on every branch/PR and, on the
-**`prod`** branch, additionally **uploads & publishes** the zip to the Chrome Web
-Store. Configure these repository **secrets** (Settings → Secrets and variables →
-Actions) — ideally under a `production` environment:
+The [workflow](../.github/workflows/ci.yml) runs checks on pushes to `main` and `prod`, pull requests and manual runs. It installs from the lockfile, checks lint, formatting and types, runs application and release tests, and validates the built ZIP. Download `dong-extension` from the workflow run to get `dong.zip`.
 
-- `CHROME_EXTENSION_ID` — the item id from the dashboard URL.
-- `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN` — OAuth
-  credentials for the Chrome Web Store API.
+Only a push to `prod` submits the verified artifact for Chrome Web Store review. The workflow uses the [Chrome Web Store API v2](https://developer.chrome.com/docs/webstore/using-api). Google publishes after approval. Check publication status in the dashboard. Manual runs, tags and pull requests cannot submit.
 
-To obtain the OAuth credentials: in Google Cloud, enable the **Chrome Web Store
-API**, create an **OAuth client (Desktop app)**, then generate a refresh token
-for the scope `https://www.googleapis.com/auth/chromewebstore` (e.g. with
-`chrome-webstore-upload-keys`). The item must already exist (upload once manually
-first). Push to `prod` to ship.
+### One-time configuration
 
-## Notes / known follow-ups before a wide launch
+1. Enable the [Chrome Web Store API](https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com) in Google Cloud. Configure OAuth and follow [Google’s guide](https://developer.chrome.com/docs/webstore/using-api) to obtain an OAuth client ID, client secret and offline refresh token with the `https://www.googleapis.com/auth/chromewebstore` scope. Authorize the account with publishing access. Use a production OAuth consent configuration for long-lived automation.
+2. In GitHub, restrict the `production` environment to the `prod` branch. Set the two environment variables below using the publisher ID and extension ID from the Web Store dashboard. The ID from an unpacked local copy is different.
+3. Set the three environment secrets using the interactive prompts. Keep tokens out of files in the repository, shell history, chat and workflow logs.
 
-- Confirm currency unit (Toman vs Rial) against live data and adjust the formatter
-  in `packages/ui/src/formatters/money.ts` if needed.
-- Validate the basket title enrichment and the pending-order path against a live
-  account (the basket API omits product titles; the reorder API includes them).
+```bash
+gh variable set CHROME_PUBLISHER_ID --env production --body 'YOUR_PUBLISHER_ID'
+gh variable set CHROME_EXTENSION_ID --env production --body 'YOUR_EXTENSION_ID'
+gh secret set CHROME_CLIENT_ID --env production
+gh secret set CHROME_CLIENT_SECRET --env production
+gh secret set CHROME_REFRESH_TOKEN --env production
+```
+
+### Release a subsequent version
+
+Bump the extension version and commit the updated package and lockfile. Push to `main` and check the workflow result. To release the verified commit, push that commit to `prod` with `git push origin <verified-commit>:refs/heads/prod`. Avoid force pushes. A failed upload stops the job before submission. If an upload succeeded but submission failed, inspect the existing draft in the dashboard before retrying.
