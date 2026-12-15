@@ -231,9 +231,8 @@ async function refreshBadge(tabId: number): Promise<void> {
       ...(auth.basketId ? { basketId: auth.basketId } : {}),
     };
     let text = "";
-    if (auth.basketId) {
-      text = badgeFromBasket(await executeRequest(snappfoodProvider.basketRequest(ctx)));
-    }
+    const request = snappfoodProvider.basketRequest(ctx);
+    if (request) text = badgeFromBasket(await executeRequest(request));
     if (text === "") {
       text = badgeFromPending(await executeRequest(snappfoodProvider.pendingRequest(ctx)));
     }

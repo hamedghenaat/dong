@@ -66,8 +66,7 @@ describe("basket id validation", () => {
       query: {},
       basketId: "../../x",
     });
-    expect(spec.url).toContain("/mobile/v2/basket/?");
-    expect(spec.url).not.toContain("..");
+    expect(spec).toBeNull();
   });
 });
 

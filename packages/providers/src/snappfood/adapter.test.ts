@@ -429,7 +429,7 @@ describe("snappfoodProvider", () => {
       query: { lat: "1", long: "2", UDID: "u" },
       basketId: "user-1",
     };
-    const req = snappfoodProvider.basketRequest(ctx);
+    const req = snappfoodProvider.basketRequest(ctx)!;
     expect(req.method).toBe("GET");
     expect(req.url).toContain("/mobile/v2/basket/user-1");
     expect(req.url).toContain("lat=1");

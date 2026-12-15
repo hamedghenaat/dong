@@ -3,7 +3,9 @@ import { resolveProviderByUrl, snappfoodFixtures } from "@snappdong/providers";
 import { loadInvoice, type LoadInvoiceDeps } from "./load-invoice.js";
 import type { RequestExecutor, SessionContextProvider } from "../ports.js";
 
-const session: SessionContextProvider = { get: async () => ({ token: "t", query: {} }) };
+const session: SessionContextProvider = {
+  get: async () => ({ token: "t", query: {}, basketId: "test-basket" }),
+};
 
 const estimateStorage = JSON.stringify({
   baskets: JSON.stringify({
@@ -34,6 +36,25 @@ describe("loadInvoice", () => {
     const deps = { ...depsWith({ execute: async () => ({}) }), session: { get: async () => null } };
     const result = await loadInvoice(deps, "https://snappfood.ir/checkout");
     expect(result.status).toBe("not-authenticated");
+  });
+
+  it("skips the GET-only basket lookup without an ID and still checks pending orders", async () => {
+    const urls: string[] = [];
+    const result = await loadInvoice(
+      {
+        ...depsWith({
+          execute: async (spec) => {
+            urls.push(spec.url);
+            if (spec.url.includes("/basket/")) throw new Error("HTTP 405");
+            return snappfoodFixtures.pendingEmptySample;
+          },
+        }),
+        session: { get: async () => ({ token: "t", query: {} }) },
+      },
+      "https://snappfood.ir/",
+    );
+    expect(result.status).toBe("no-active-order");
+    expect(urls).toEqual([expect.stringContaining("/userPendingOrders")]);
   });
 
   it("loads and computes the basket when one is active", async () => {
@@ -111,6 +132,7 @@ describe("loadInvoice", () => {
           token: "t",
           query: {},
           serverBasketActive: true,
+          basketId: "test-basket",
           vendorInfo: { "7jrx8m": { id: 443818, tax: 10 } },
         }),
       },
@@ -213,6 +235,7 @@ describe("loadInvoice", () => {
           token: "t",
           query: {},
           serverBasketActive: true,
+          basketId: "test-basket",
         }),
       },
       executor: {

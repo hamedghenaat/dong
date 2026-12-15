@@ -131,8 +131,8 @@ export interface Provider {
   /** True when a known server basket should take priority over a local estimate. */
   isBasketPage?(url: string): boolean;
   basketVendorCode?(url: string): string | undefined;
-  /** Build the request to read the active basket. */
-  basketRequest(ctx: SessionContext): RequestSpec;
+  /** Build the read request, or return null if no specific basket is known. */
+  basketRequest(ctx: SessionContext): RequestSpec | null;
   /**
    * Build the request that syncs a local (frontend) basket to the server and
    * returns the computed basket — the same PUT the PWA sends on cart-open.

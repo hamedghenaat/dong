@@ -103,14 +103,17 @@ export async function loadInvoice(
       // Derive the target using the signed-in user's existing provider logic
       // when a restaurant was selected, ignoring any stale captured basket id.
       const target = vendorId ? { ...ctx, basketId: undefined, vendorId } : ctx;
-      const raw = await deps.executor.execute(provider.basketRequest(target));
-      gotData = true;
-      const result = provider.adapt("basket", raw);
-      if (
-        result.kind === "snapshot" &&
-        (!vendorId || String(result.snapshot.vendor.id) === String(vendorId))
-      ) {
-        return ready("basket", withLocalTitles(result.snapshot, local));
+      const request = provider.basketRequest(target);
+      if (request) {
+        const raw = await deps.executor.execute(request);
+        gotData = true;
+        const result = provider.adapt("basket", raw);
+        if (
+          result.kind === "snapshot" &&
+          (!vendorId || String(result.snapshot.vendor.id) === String(vendorId))
+        ) {
+          return ready("basket", withLocalTitles(result.snapshot, local));
+        }
       }
     } catch (err) {
       lastError = errorMessage(err);

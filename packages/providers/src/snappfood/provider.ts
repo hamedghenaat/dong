@@ -132,9 +132,11 @@ export const snappfoodProvider: Provider = {
     return page.pathname.match(/\/menu\/[^/]+-r-([a-z0-9]+)\/?$/i)?.[1];
   },
 
-  basketRequest(ctx: SessionContext): RequestSpec {
+  basketRequest(ctx: SessionContext): RequestSpec | null {
     const id = resolveBasketId(ctx);
-    const path = id ? `/mobile/v2/basket/${encodeURIComponent(id)}` : "/mobile/v2/basket/";
+    // The collection endpoint rejects GET (405). Only individual baskets are readable.
+    if (!id) return null;
+    const path = `/mobile/v2/basket/${encodeURIComponent(id)}`;
     return {
       url: buildUrl(path, ctx, { fullResponse: "true" }),
       method: "GET",
