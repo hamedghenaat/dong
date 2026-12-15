@@ -80,6 +80,7 @@ export async function loadInvoice(
 
   // A failure on one source must NOT abort the flow — fall through to the next.
   let lastError: string | undefined;
+  let missingBasket = false;
   let gotData = false; // fetched a raw payload for at least one source
   // Multiple restaurants can have baskets at once. The most recent network
   // observation may belong to another tab, so bind both sources to the URL.
@@ -117,6 +118,7 @@ export async function loadInvoice(
       }
     } catch (err) {
       lastError = errorMessage(err);
+      missingBasket = !local?.products.length && !!provider.isMissingBasketError?.(err);
     }
   }
   if (preferServer) {
@@ -131,8 +133,9 @@ export async function loadInvoice(
   if (pending.entries.length > 1) return { status: "multiple-pending", orders: pending.entries };
   if (pending.gotData) {
     gotData = true;
-    // Keep an earlier basket error; a clean pending response must not erase it.
-    lastError = pending.error ?? lastError;
+    // A deleted basket is an empty state only after the pending lookup succeeds.
+    // Preserve network failures and errors from the pending endpoint itself.
+    lastError = pending.error ?? (missingBasket ? undefined : lastError);
   }
 
   if (lastError !== undefined) return { status: "error", message: lastError };

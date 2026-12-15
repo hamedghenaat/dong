@@ -203,7 +203,16 @@ export const usePopupStore = create<PopupState>((set, get) => ({
         set({ status: "not-authenticated" });
         break;
       case "no-active-order":
-        set({ status: "no-active-order" });
+        set({
+          status: "no-active-order",
+          source: undefined,
+          snapshot: undefined,
+          computed: undefined,
+          lineSplits: [],
+          splitResult: undefined,
+          summaryReturn: undefined,
+        });
+        void setBadgeForActiveTab("");
         break;
       case "error":
         set({ status: "error", errorMessage: result.message });

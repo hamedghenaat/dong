@@ -8,6 +8,11 @@ describe("badgeFromBasket", () => {
     expect(badgeFromBasket(basket([{ count: 2 }, { count: 3 }]))).toBe("5");
   });
 
+  it("reads a flat basket GET before and after removing the last item", () => {
+    expect(badgeFromBasket({ data: { products: [{ count: 2 }] } })).toBe("2");
+    expect(badgeFromBasket({ data: { products: [] } })).toBe("");
+  });
+
   it("shows 99+ above 99 items", () => {
     expect(badgeFromBasket(basket([{ count: 60 }, { count: 40 }]))).toBe("99+");
     expect(badgeFromBasket(basket([{ count: 99 }]))).toBe("99");

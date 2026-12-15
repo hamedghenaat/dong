@@ -133,6 +133,8 @@ export interface Provider {
   basketVendorCode?(url: string): string | undefined;
   /** Build the read request, or return null if no specific basket is known. */
   basketRequest(ctx: SessionContext): RequestSpec | null;
+  /** A lookup for a previously known basket can fail after it is removed. */
+  isMissingBasketError?(error: unknown): boolean;
   /**
    * Build the request that syncs a local (frontend) basket to the server and
    * returns the computed basket — the same PUT the PWA sends on cart-open.

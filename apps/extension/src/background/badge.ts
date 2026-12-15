@@ -6,8 +6,8 @@
 /** Item count of a basket response: "" when empty, "99+" above 99. */
 export function badgeFromBasket(raw: unknown): string {
   try {
-    const products = (raw as { data?: { basket?: { products?: unknown } } })?.data?.basket
-      ?.products;
+    const data = (raw as { data?: { products?: unknown; basket?: { products?: unknown } } })?.data;
+    const products = data?.basket?.products ?? data?.products;
     if (!Array.isArray(products)) return "";
     const items = products.reduce(
       (acc: number, p: unknown) => acc + (Number((p as { count?: unknown })?.count) || 0),

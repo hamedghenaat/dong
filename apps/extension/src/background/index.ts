@@ -258,7 +258,14 @@ async function refreshBadge(tabId: number): Promise<void> {
     };
     let text = "";
     const request = snappfoodProvider.basketRequest(ctx);
-    if (request) text = badgeFromBasket(await executeRequest(request));
+    if (request) {
+      try {
+        text = badgeFromBasket(await executeRequest(request));
+      } catch (error) {
+        if (!snappfoodProvider.isMissingBasketError?.(error)) throw error;
+        // Continue to pending orders instead of leaving the deleted count visible.
+      }
+    }
     if (text === "") {
       text = badgeFromPending(await executeRequest(snappfoodProvider.pendingRequest(ctx)));
     }

@@ -132,6 +132,12 @@ export const snappfoodProvider: Provider = {
     return page.pathname.match(/\/menu\/[^/]+-r-([a-z0-9]+)\/?$/i)?.[1];
   },
 
+  isMissingBasketError(error: unknown): boolean {
+    // SnappFood rejects reads of a removed basket with 400. Only callers
+    // handling an individual basket GET should use this classification.
+    return error instanceof Error && error.message === "HTTP 400";
+  },
+
   basketRequest(ctx: SessionContext): RequestSpec | null {
     const id = resolveBasketId(ctx);
     // The collection endpoint rejects GET (405). Only individual baskets are readable.

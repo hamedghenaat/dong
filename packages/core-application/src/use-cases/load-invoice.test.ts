@@ -76,6 +76,48 @@ describe("loadInvoice", () => {
     expect(result.status).toBe("no-active-order");
   });
 
+  it("shows an empty state when a removed basket returns 400 and no orders are pending", async () => {
+    const deps = depsWith({
+      execute: async ({ url }) => {
+        if (url.includes("/basket/")) throw new Error("HTTP 400");
+        return snappfoodFixtures.pendingEmptySample;
+      },
+    });
+    expect(await loadInvoice(deps, "https://snappfood.ir/basket/")).toEqual({
+      status: "no-active-order",
+    });
+  });
+
+  it("still shows a pending order after the last basket was removed", async () => {
+    const deps = depsWith({
+      execute: async ({ url }) => {
+        if (url.includes("/basket/")) throw new Error("HTTP 400");
+        return url.includes("userPendingOrders")
+          ? snappfoodFixtures.pendingActiveSample
+          : snappfoodFixtures.orderDetailSample;
+      },
+    });
+    expect(await loadInvoice(deps, "https://snappfood.ir/")).toMatchObject({
+      status: "snapshot-ready",
+      source: "pending",
+    });
+  });
+
+  it.each(["basket", "pending"])("preserves unrelated %s errors", async (source) => {
+    const deps = depsWith({
+      execute: async ({ url }) => {
+        if (url.includes("/basket/"))
+          throw new Error(source === "basket" ? "HTTP 500" : "HTTP 400");
+        if (source === "pending") throw new Error("HTTP 400");
+        return snappfoodFixtures.pendingEmptySample;
+      },
+    });
+    expect(await loadInvoice(deps, "https://snappfood.ir/")).toEqual({
+      status: "error",
+      message: source === "basket" ? "HTTP 500" : "HTTP 400",
+    });
+  });
+
   it("computes the local (localStorage) basket first, without any network", async () => {
     const persist = JSON.stringify({
       baskets: JSON.stringify({
