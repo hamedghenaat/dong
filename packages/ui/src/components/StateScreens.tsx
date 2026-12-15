@@ -64,7 +64,10 @@ function BasketIllustration() {
         />
         <path d="M45 32v8m-4-4h8m132 24v8m-4-4h8" stroke="var(--sd-accent)" strokeWidth="1.6" />
         <path d="M169 101c16-2 26-9 37-21 6 9 4 22-4 30-10 9-25 6-33-9Z" fill="var(--sd-good)" />
-        <path d="M169 101c16-2 26-9 37-21 4 8 1 19-6 25-9 8-23 6-31-4Z" fill="#fff3d9" />
+        <path
+          d="M169 101c16-2 26-9 37-21 4 8 1 19-6 25-9 8-23 6-31-4Z"
+          fill="var(--sd-basket-rind)"
+        />
         <path
           d="M170 100c16-3 25-10 36-20 1 7-1 15-8 22-7 7-20 6-28-2Z"
           fill="var(--sd-basket-flesh)"

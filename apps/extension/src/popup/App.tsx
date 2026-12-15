@@ -1,3 +1,4 @@
+import { historyCategories } from "@snappdong/providers";
 import { ThemePicker } from "../ThemePicker.js";
 import { useEffect, type ReactNode } from "react";
 import {
@@ -121,6 +122,14 @@ function renderScreen(s: ReturnType<typeof usePopupStore.getState>): ReactNode {
       return (
         <ReorderList
           orders={s.reorders}
+          filters={s.filters}
+          categories={historyCategories}
+          addresses={s.addresses}
+          addressStatus={s.addressStatus}
+          onLoadAddresses={() => void s.loadAddresses()}
+          onApplyFilters={(filters) => void s.showReorders(filters)}
+          filterLoading={s.filterLoading}
+          filterError={s.filterError}
           hasMore={s.reorderHasMore}
           loadingMore={s.reorderLoadingMore}
           onSelect={(i) => void s.selectReorder(i)}

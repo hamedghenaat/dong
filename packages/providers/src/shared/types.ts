@@ -32,6 +32,14 @@ export interface SessionContext {
   serverBasketActive?: boolean;
 }
 
+/** Order-history parameters. Dates are Gregorian YYYY-MM-DD values. */
+export interface HistoryFilters {
+  vendorSuperTypeId?: string;
+  addressId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
 /** A declarative HTTP request the platform layer will execute. */
 export interface RequestSpec {
   url: string;
@@ -150,7 +158,9 @@ export interface Provider {
    */
   orderDetailRequest?(ctx: SessionContext, orderCode: string): RequestSpec;
   /** Build the request to read reorder/history data (paginated, 0-based page). */
-  reorderRequest(ctx: SessionContext, page?: number): RequestSpec;
+  reorderRequest(ctx: SessionContext, page?: number, filters?: HistoryFilters): RequestSpec;
+  historyAddressesRequest?(ctx: SessionContext): RequestSpec;
+  historyAddresses?(raw: unknown): { id: string; label: string }[];
   /** Adapt a raw response for the given source into the normalized model. */
   adapt(source: InvoiceSource, raw: unknown): AdaptResult;
   /**

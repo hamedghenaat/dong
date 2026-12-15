@@ -14,7 +14,7 @@ written to disk), and never passed through page JavaScript.
 
 ## Features
 
-- **Night mode** — choose سیستم, روشن or تاریک from the header or settings. Dong follows your system by default and remembers your choice locally.
+- **Midnight mode** — Dong starts in light mode. Tap the moon to switch to midnight and the sun to return to light. The popup, separate window and settings share your choice.
 - **Per-item final payable** — VAT-after-discount, item discounts, basket coupon
   allocated proportionally across taxable lines, delivery kept VAT-free.
 - **Live basket** — reads the current basket from the page; if the server has no
@@ -23,8 +23,7 @@ written to disk), and never passed through page JavaScript.
 - **Invoice splitting** — add people, assign per-item quantities, and choose how
   shared charges divide (equal / proportional / manual); per-person totals always
   reconcile to the invoice total.
-- **Past orders** — browse a paginated, infinite-scroll picker of previous orders
-  and split any of them.
+- **Past orders** — filter previous orders by vendor category, saved address and Persian date range. Each page uses the same filters. History rows omit order codes.
 - **Toolbar badge** — shows the live item count when a basket is detected.
 - **Farsi-first, RTL** UI with Toman / Persian-digit formatting.
 

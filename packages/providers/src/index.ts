@@ -2,6 +2,7 @@
 
 export type {
   Provider,
+  HistoryFilters,
   SessionContext,
   RequestSpec,
   AdaptResult,
@@ -28,3 +29,4 @@ export {
 } from "./snappfood/adapter.js";
 export { parseLocalBasket } from "./snappfood/local-basket.js";
 export * as snappfoodFixtures from "./snappfood/fixtures.js";
+export { historyCategories } from "./snappfood/history.js";

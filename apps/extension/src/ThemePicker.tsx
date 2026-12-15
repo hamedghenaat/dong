@@ -3,11 +3,10 @@ import { THEME_KEY } from "@snappdong/core-application";
 import { fa, Icon } from "@snappdong/ui";
 import "./theme.css";
 
-const themes = ["system", "light", "dark"] as const;
-type Theme = (typeof themes)[number];
+type Theme = "light" | "dark";
 
 function readTheme(value: unknown): Theme {
-  return value === "dark" || value === "light" ? value : "system";
+  return value === "dark" ? "dark" : "light";
 }
 
 function apply(value: unknown): Theme {
@@ -19,7 +18,7 @@ function apply(value: unknown): Theme {
 // Set the document theme before mounting React. Only extension pages load this module.
 export const themeReady = chrome.storage.local.get(THEME_KEY).then(
   (data) => apply(data[THEME_KEY]),
-  () => apply("system"),
+  () => apply("light"),
 );
 
 export function ThemePicker({ compact = false, disabled = false }) {
@@ -39,9 +38,12 @@ export function ThemePicker({ compact = false, disabled = false }) {
     return () => chrome.storage.onChanged.removeListener(changed);
   }, []);
 
-  async function choose(next: Theme) {
+  const dark = theme === "dark";
+
+  async function toggle() {
+    setFailed(false);
     try {
-      await chrome.storage.local.set({ [THEME_KEY]: next });
+      await chrome.storage.local.set({ [THEME_KEY]: dark ? "light" : "dark" });
     } catch {
       setFailed(true);
     }
@@ -49,39 +51,18 @@ export function ThemePicker({ compact = false, disabled = false }) {
 
   return (
     <>
-      {compact ? (
-        <label className="sd-popout dong-theme" title={fa.theme.title}>
-          <Icon name={theme} size={17} />
-          <select
-            aria-label={fa.theme.title}
-            value={theme}
-            onChange={(event) => void choose(event.target.value as Theme)}
-          >
-            {themes.map((t) => (
-              <option key={t} value={t}>
-                {fa.theme[t]}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <fieldset className="dong-themes" disabled={disabled}>
-          <legend>{fa.theme.title}</legend>
-          {themes.map((t) => (
-            <label key={t}>
-              <input
-                type="radio"
-                name="theme"
-                value={t}
-                checked={theme === t}
-                onChange={() => void choose(t)}
-              />
-              <Icon name={t} />
-              {fa.theme[t]}
-            </label>
-          ))}
-        </fieldset>
-      )}
+      <button
+        type="button"
+        className={compact ? "sd-popout" : "sd-btn secondary small"}
+        aria-label={fa.theme.toggle}
+        aria-pressed={dark}
+        title={compact ? fa.theme.toggle : undefined}
+        disabled={disabled}
+        onClick={() => void toggle()}
+      >
+        <Icon name={dark ? "light" : "dark"} size={17} />
+        {!compact && fa.theme.toggle}
+      </button>
       {failed && (
         <span role="alert" className="sd-note warn">
           {fa.theme.failed}

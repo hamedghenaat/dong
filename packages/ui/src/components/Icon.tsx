@@ -1,10 +1,4 @@
 const glyphs = {
-  system: (
-    <>
-      <rect x="3" y="4" width="18" height="13" rx="2" />
-      <path d="M12 17v4m-4 0h8" />
-    </>
-  ),
   dark: <path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z" />,
   light: (
     <>

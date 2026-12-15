@@ -30,6 +30,8 @@ order and split it between people.
   the page's own localStorage (your frontend cart). It is labelled as an estimate.
 - All invoice calculation and splitting happens **locally in your browser**.
 
+Opening previous-order filters reads your saved address choices from SnappFood. Dong keeps the choices in memory. When you apply filters, it sends the selected category, address identifier and dates to SnappFood to retrieve matching orders. The current view and applied filters can be restored during the browser session.
+
 ## What is stored locally (on your device only)
 
 Using `chrome.storage.local`, and never leaving your device:

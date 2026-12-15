@@ -7,6 +7,7 @@
 
 import type {
   Provider,
+  HistoryFilters,
   RequestSpec,
   SessionContext,
   InvoiceSource,
@@ -26,6 +27,7 @@ import {
   parsePendingOrder,
   parsePendingOrders,
 } from "./adapter.js";
+import { historyAddresses } from "./history.js";
 import { parseLocalBasket } from "./local-basket.js";
 
 const ORIGIN = "https://snappfood.ir";
@@ -54,6 +56,11 @@ const DEFAULT_QUERY: Record<string, string> = {
  */
 const ENDPOINT_PARAMS = new Set([
   "orderCode",
+  "vendorSuperTypeId",
+  "superTypeId",
+  "addressId",
+  "dateFrom",
+  "dateTo",
   "page",
   "page_size",
   "split_page",
@@ -211,9 +218,22 @@ export const snappfoodProvider: Provider = {
     };
   },
 
-  reorderRequest(ctx: SessionContext, page = 0): RequestSpec {
+  historyAddresses,
+  historyAddressesRequest(ctx: SessionContext): RequestSpec {
+    return {
+      url: buildUrl("/mobile/v4/user/user-addresses", ctx),
+      method: "GET",
+      headers: baseHeaders(ctx),
+    };
+  },
+
+  reorderRequest(ctx: SessionContext, page = 0, filters: HistoryFilters = {}): RequestSpec {
     return {
       url: buildUrl("/mobile/v1/order/reorder", ctx, {
+        ...(filters.vendorSuperTypeId && { vendorSuperTypeId: filters.vendorSuperTypeId }),
+        ...(filters.addressId && { addressId: filters.addressId }),
+        ...(filters.dateFrom && { dateFrom: filters.dateFrom }),
+        ...(filters.dateTo && { dateTo: filters.dateTo }),
         reOrderNewVersion: "true",
         split_page: "0",
         page: String(page),

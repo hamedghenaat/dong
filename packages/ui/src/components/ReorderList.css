@@ -33,6 +33,16 @@
   margin-block-start: 8px;
 }
 
+.sd-orders .sd-orders-search {
+  margin-block-start: 8px;
+  padding: 16px 12px;
+  border: 1px solid var(--sd-border);
+  border-radius: 12px;
+  background: var(--sd-bg);
+  color: var(--sd-muted);
+  text-align: center;
+}
+
 .sd-orders .sd-orders-items {
   margin: 0;
   padding: 0;

@@ -81,3 +81,30 @@ describe("loadReorders", () => {
     expect(result.hasMore).toBe(false);
   });
 });
+
+it("sends selected category, address and dates to every history page, excluding pending requests", async () => {
+  const filters = {
+    vendorSuperTypeId: "2",
+    addressId: "5",
+    dateFrom: "2026-03-01",
+    dateTo: "2026-03-23",
+  };
+  const seen: URL[] = [];
+  const deps = depsWith({
+    execute: async (spec) => {
+      const url = new URL(spec.url);
+      seen.push(url);
+      return url.pathname.endsWith("/reorder")
+        ? snappfoodFixtures.reorderSample
+        : snappfoodFixtures.pendingEmptySample;
+    },
+  });
+  for (const page of [0, 1])
+    await loadReorders(deps, "https://snappfood.ir/orders/", page, filters);
+  expect(seen).toHaveLength(4);
+  for (const url of seen) {
+    for (const [key, value] of Object.entries(filters)) {
+      expect(url.searchParams.get(key)).toBe(url.pathname.endsWith("/reorder") ? value : null);
+    }
+  }
+});

@@ -40,3 +40,5 @@ export type {
   LinePayable,
   InvoiceSnapshot,
 } from "@snappdong/core-domain";
+
+export type { HistoryFilters } from "@snappdong/providers";

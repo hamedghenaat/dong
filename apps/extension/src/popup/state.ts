@@ -15,6 +15,7 @@ import {
   type ComputedInvoice,
   type InvoiceSnapshot,
   type ReorderEntry,
+  type HistoryFilters,
   type OrderEntry,
   type Person,
   type LineSplit,
@@ -74,6 +75,12 @@ interface PopupState {
   pendingOrders: OrderEntry[];
 
   reorders: ReorderEntry[];
+  filters: HistoryFilters;
+  filterLoading: boolean;
+  filterError?: string;
+  addresses: { id: string; label: string }[];
+  addressStatus: "idle" | "loading" | "ready" | "error";
+  loadAddresses: () => Promise<void>;
   reorderPage: number;
   reorderHasMore: boolean;
   reorderLoadingMore: boolean;
@@ -83,7 +90,7 @@ interface PopupState {
   reload: (silent?: boolean) => Promise<void>;
   liveReload: () => void;
   backFromSummary: () => void;
-  showReorders: () => Promise<void>;
+  showReorders: (filters?: HistoryFilters) => Promise<void>;
   loadMoreReorders: () => Promise<void>;
   selectReorder: (index: number) => Promise<void>;
   selectPendingOrder: (index: number) => Promise<void>;
@@ -117,6 +124,10 @@ export const usePopupStore = create<PopupState>((set, get) => ({
   sharedMode: "equal",
   pendingOrders: [],
   reorders: [],
+  filters: {},
+  filterLoading: false,
+  addresses: [],
+  addressStatus: "idle",
   reorderPage: 0,
   reorderHasMore: false,
   reorderLoadingMore: false,
@@ -160,16 +171,19 @@ export const usePopupStore = create<PopupState>((set, get) => ({
   async reload(silent = false) {
     const { url } = get();
     if (!url) return;
+    const initialStatus = get().status;
     const retry = !silent && get().status === "not-authenticated";
     if (!silent) set({ status: "loading", errorMessage: undefined });
     const result = await loadInvoice(
       retry ? { ...deps, session: new ChromeSessionContextProvider(true) } : deps,
       url,
     );
+    if (silent && get().status !== initialStatus) return;
     switch (result.status) {
       case "snapshot-ready": {
         const prefs = await localData.getPreferences();
         const people = await localData.getPeople();
+        if (silent && get().status !== initialStatus) return;
         const base = {
           status: "snapshot-ready" as const,
           source: result.source,
@@ -240,47 +254,80 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     else void get().reload();
   },
 
-  async showReorders() {
-    const { url } = get();
+  async loadAddresses() {
+    const { url, addressStatus } = get();
+    if (!url || addressStatus === "loading" || addressStatus === "ready") return;
+    set({ addressStatus: "loading" });
+    try {
+      const provider = deps.resolveProvider(url);
+      const ctx = await deps.session.get();
+      if (!ctx || !provider?.historyAddressesRequest || !provider.historyAddresses) {
+        if (get().addressStatus === "loading") set({ addressStatus: "error" });
+        return;
+      }
+      const raw = await deps.executor.execute(provider.historyAddressesRequest(ctx));
+      if (get().addressStatus === "loading")
+        set({ addresses: provider.historyAddresses(raw), addressStatus: "ready" });
+    } catch {
+      if (get().addressStatus === "loading") set({ addressStatus: "error" });
+    }
+  },
+
+  async showReorders(requested = {}) {
+    const { url, status } = get();
     if (!url) return;
-    set({ status: "loading", errorMessage: undefined });
-    const result = await loadReorders(deps, url, 0);
+    const filtering = status === "reorder-list";
+    // Each search owns a fresh object, so late responses from another search
+    // or a previous page cannot replace newer results.
+    const filters = { ...requested };
+    set({
+      status: filtering ? "reorder-list" : "loading",
+      filters,
+      filterLoading: true,
+      summaryReturn: undefined,
+      filterError: undefined,
+      errorMessage: undefined,
+      reorders: [],
+      reorderPage: 0,
+      reorderHasMore: false,
+      reorderLoadingMore: false,
+    });
+    const result = await loadReorders(deps, url, 0, filters);
+    if (get().filters !== filters || get().status !== (filtering ? "reorder-list" : "loading"))
+      return;
     switch (result.status) {
       case "ready":
         set({
           status: "reorder-list",
+          filterLoading: false,
           reorders: result.orders,
-          reorderPage: result.page,
           reorderHasMore: result.hasMore,
-          reorderLoadingMore: false,
         });
         break;
       case "empty":
-        set({
-          status: "reorder-list",
-          reorders: [],
-          reorderPage: 0,
-          reorderHasMore: false,
-          reorderLoadingMore: false,
-        });
+        set({ status: "reorder-list", filterLoading: false });
         break;
       case "not-authenticated":
-        set({ status: "not-authenticated" });
-        break;
       case "unsupported-site":
-        set({ status: "unsupported-site" });
+        set({ status: result.status, filterLoading: false });
         break;
       case "error":
-        set({ status: "error", errorMessage: result.message });
+        set(
+          filtering
+            ? { filterError: result.message, filterLoading: false }
+            : { status: "error", errorMessage: result.message, filterLoading: false },
+        );
         break;
     }
   },
 
   async loadMoreReorders() {
-    const { url, reorderHasMore, reorderLoadingMore, reorderPage, reorders, status } = get();
+    const { url, reorderHasMore, reorderLoadingMore, reorderPage, reorders, status, filters } =
+      get();
     if (!url || !reorderHasMore || reorderLoadingMore || status !== "reorder-list") return;
     set({ reorderLoadingMore: true });
-    const result = await loadReorders(deps, url, reorderPage + 1);
+    const result = await loadReorders(deps, url, reorderPage + 1, filters);
+    if (get().filters !== filters) return;
     if (result.status === "ready") {
       set({
         reorders: [...reorders, ...result.orders],
@@ -289,8 +336,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
         reorderLoadingMore: false,
       });
     } else {
-      // On any non-ready outcome, stop trying to page further but keep what we have.
-      set({ reorderHasMore: false, reorderLoadingMore: false });
+      set({ reorderLoadingMore: false, reorderHasMore: result.status === "error" });
     }
   },
 
@@ -333,6 +379,14 @@ export const usePopupStore = create<PopupState>((set, get) => ({
   backFromReorders() {
     // Re-fetch the main current order/basket. (Selecting an order overwrote
     // `computed` with that order's, so we can't just flip status back to it.)
+    set({
+      status: "loading",
+      filters: {},
+      filterLoading: false,
+      filterError: undefined,
+      addresses: [],
+      addressStatus: "idle",
+    });
     void get().reload();
   },
 
@@ -430,7 +484,7 @@ const RESTORABLE: PopupStatus[] = [
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 function scheduleSave(s: PopupState): void {
-  if (!RESTORABLE.includes(s.status)) return;
+  if (!RESTORABLE.includes(s.status) || s.filterLoading || s.filterError) return;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     const view = {
@@ -444,6 +498,7 @@ function scheduleSave(s: PopupState): void {
       sharedMode: s.sharedMode,
       summaryReturn: s.summaryReturn,
       reorders: s.reorders,
+      filters: s.filters,
       reorderPage: s.reorderPage,
       reorderHasMore: s.reorderHasMore,
       pendingOrders: s.pendingOrders,
@@ -478,6 +533,7 @@ async function restoreView(url: string): Promise<Partial<PopupState> | null> {
     lineSplits,
     sharedMode,
     summaryReturn: saved.summaryReturn as PopupStatus | undefined,
+    filters: (saved.filters as HistoryFilters) ?? {},
     reorders: (saved.reorders as ReorderEntry[]) ?? [],
     reorderPage: (saved.reorderPage as number) ?? 0,
     reorderHasMore: (saved.reorderHasMore as boolean) ?? false,

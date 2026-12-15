@@ -82,3 +82,50 @@ describe("basketSyncRequest", () => {
     expect(spec.body).toContain('"vendor_code":"7jrx8m"');
   });
 });
+
+describe("previous order filters", () => {
+  const filters = {
+    addressId: "54",
+    vendorSuperTypeId: "2",
+    dateFrom: "2026-03-21",
+    dateTo: "2026-04-04",
+  };
+  const ctx = { token: TOKEN, query: { ...filters, superTypeId: "7", lat: "35.7" } };
+  it("uses only explicitly selected history parameters and clears captured ones", () => {
+    for (const request of [
+      snappfoodProvider.pendingRequest(ctx),
+      snappfoodProvider.reorderRequest(ctx),
+      snappfoodProvider.historyAddressesRequest!(ctx),
+    ]) {
+      const params = new URL(request.url).searchParams;
+      for (const field of [...Object.keys(filters), "superTypeId"])
+        expect(params.has(field)).toBe(false);
+      expect(params.get("lat")).toBe("35.7");
+    }
+    const params = new URL(snappfoodProvider.reorderRequest(ctx, 3, { vendorSuperTypeId: "1" }).url)
+      .searchParams;
+    expect(params.get("page")).toBe("3");
+    expect(params.get("vendorSuperTypeId")).toBe("1");
+    expect(params.has("addressId")).toBe(false);
+  });
+  it("requests saved addresses read-only and returns only labels and filter values", () => {
+    const spec = snappfoodProvider.historyAddressesRequest!(ctx);
+    expect(spec.method).toBe("GET");
+    expect(new URL(spec.url).pathname).toBe("/mobile/v4/user/user-addresses");
+    expect(
+      snappfoodProvider.historyAddresses!({
+        data: {
+          addresses: [
+            { id: 34, label: "خانه", address: "private street", lat: 30 },
+            { id: 35, label: null, address: "دفتر" },
+            { id: 36, label: "", addressExtra: "دانشگاه" },
+          ],
+        },
+      }),
+    ).toEqual([
+      { id: "34", label: "خانه" },
+      { id: "35", label: "دفتر" },
+      { id: "36", label: "دانشگاه" },
+    ]);
+  });
+});

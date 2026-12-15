@@ -10,7 +10,7 @@
  */
 
 import { computeInvoice, type ComputedInvoice, type InvoiceSnapshot } from "@snappdong/core-domain";
-import type { Provider, SessionContext } from "@snappdong/providers";
+import type { HistoryFilters, Provider, SessionContext } from "@snappdong/providers";
 import type { LoadInvoiceDeps } from "./load-invoice.js";
 
 export interface ReorderEntry {
@@ -27,13 +27,14 @@ export type LoadReordersResult =
 
 /**
  * Loads one page of past orders (0-based). The popup accumulates pages for an
- * infinite-scroll list. `hasMore` is true while a page comes back non-empty;
+ * paginated list. `hasMore` is true while a page comes back non-empty;
  * the first empty page signals the end of history.
  */
 export async function loadReorders(
   deps: LoadInvoiceDeps,
   pageUrl: string,
   page = 0,
+  filters: HistoryFilters = {},
 ): Promise<LoadReordersResult> {
   const provider = deps.resolveProvider(pageUrl);
   if (!provider) return { status: "unsupported-site" };
@@ -47,7 +48,7 @@ export async function loadReorders(
   if (!ctx || !ctx.token) return { status: "not-authenticated" };
 
   try {
-    const spec = provider.reorderRequest(ctx, page);
+    const spec = provider.reorderRequest(ctx, page, filters);
     const raw = await deps.executor.execute(spec);
     const snapshots = provider.adaptReorderList(raw);
     if (snapshots.length === 0) {

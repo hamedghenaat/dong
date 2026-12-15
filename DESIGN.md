@@ -10,6 +10,6 @@ Use Vazirmatn with Persian-capable sans fallbacks, 13–14 px body, 12 px minimu
 
 Keep the intrinsic popup width at 360 px and adapt down to 320 px. Center a fluid column up to 460 px in a pop-out and a slightly wider settings page. Make scrolling discoverable. Show visible keyboard focus and respect reduced motion. Ship all assets locally.
 
-## Night mode
+## Midnight mode
 
-Follow the browser’s color scheme until someone picks a theme in the header or settings. Both controls share a local preference. Use the same layout in both themes. Dark surfaces use deep green charcoal with a lighter receipt, mint amounts, watermelon actions and amber warnings. Use semantic color variables for controls and illustration details.
+Start in light mode and use a single moon or sun button in the header and settings. Remember the choice locally and update open windows together. Midnight uses deep navy (#0c1120), raised slate receipts (#151e32), cool white text, pale blue amounts, periwinkle actions and muted sand warnings. Preserve the watermelon mark.
