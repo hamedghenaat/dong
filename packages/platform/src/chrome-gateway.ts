@@ -25,8 +25,10 @@ export class ChromeRequestExecutor implements RequestExecutor {
 }
 
 export class ChromeSessionContextProvider implements SessionContextProvider {
+  constructor(private readonly retry = false) {}
+
   async get(): Promise<SessionContext | null> {
-    const res = await send<SessionResponse>({ type: "GET_SESSION" });
+    const res = await send<SessionResponse>({ type: "GET_SESSION", retry: this.retry });
     return res.session;
   }
 }

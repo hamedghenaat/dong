@@ -53,19 +53,27 @@ const refreshTimers = new Map<number, ReturnType<typeof setTimeout>>();
 // --- Top-level listener setup (MV3 requires synchronous registration) ----
 // A native permission prompt can destroy the popup. Keep the one-time refresh
 // here so granting access also works when the popup is no longer alive.
-let grantDeadline = 0;
+const recoveryDeadlines = new Map<number, number>();
+
+async function startRecovery(tab: chrome.tabs.Tab, retry = false): Promise<void> {
+  const id = tab.id;
+  if (id === undefined || !tab.url?.startsWith("https://snappfood.ir/")) return;
+  const previous = recoveryDeadlines.get(id);
+  // One automatic attempt per tab. Concurrent popup opens share the same wait.
+  if (previous !== undefined && (!retry || previous > Date.now())) return;
+  recoveryDeadlines.set(id, Date.now() + 10_000);
+  try {
+    await chrome.tabs.reload(id);
+  } catch {
+    recoveryDeadlines.delete(id);
+  }
+}
+
 chrome.permissions.onAdded.addListener(({ origins }) => {
   if (!origins?.includes(SNAPPFOOD_ORIGIN)) return;
-  grantDeadline = Date.now() + 10000;
   void getTargetTab()
-    .then((tab) => {
-      if (tab?.id !== undefined && tab.url?.startsWith("https://snappfood.ir/")) {
-        return chrome.tabs.reload(tab.id);
-      }
-    })
-    .catch(() => {
-      /* The tab was closed during the permission prompt. */
-    });
+    .then((tab) => tab && startRecovery(tab, true))
+    .catch(() => undefined);
 });
 
 try {
@@ -115,6 +123,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   const timer = refreshTimers.get(tabId);
   if (timer !== undefined) clearTimeout(timer);
   refreshTimers.delete(tabId);
+  recoveryDeadlines.delete(tabId);
   void forgetTab(tabId);
 });
 
@@ -168,7 +177,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
     case "GET_SESSION":
       if (!isExtensionPage(sender)) return false;
-      readActiveTabSession()
+      readActiveTabSession(message.retry)
         .then((session) => sendResponse({ session } satisfies SessionResponse))
         .catch(() => sendResponse({ session: null } satisfies SessionResponse));
       return true;
@@ -260,6 +269,18 @@ async function refreshBadge(tabId: number): Promise<void> {
   }
 }
 
+async function readExtras(tabId: number): Promise<SessionExtras | null | undefined> {
+  try {
+    const response = (await chrome.tabs.sendMessage(tabId, {
+      type: "READ_SESSION",
+    })) as ExtrasResponse;
+    // A connected content script can legitimately report null extras.
+    return response?.extras;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Build the session for the active tab. The token comes only from the
  * webRequest capture for that tab (never from the page or the content script).
@@ -267,28 +288,28 @@ async function refreshBadge(tabId: number): Promise<void> {
  * is present on the page. `serverBasketActive` is set when SnappFood's own
  * basket call was seen on the tab. Returns null when nothing is captured.
  */
-async function readActiveTabSession(): Promise<SessionResponse["session"]> {
-  const tabId = await getTargetTabId();
+async function readActiveTabSession(retry = false): Promise<SessionResponse["session"]> {
+  const tab = await getTargetTab();
+  if (tab?.id === undefined || !tab.url?.startsWith("https://snappfood.ir/")) return null;
+  const tabId = tab.id;
   let auth = await getAuth(tabId);
-  // A page load finishing does not mean the PWA has made an authenticated
-  // request yet. Wait only during first-run setup, including a reopened popup.
-  while (!auth && Date.now() < grantDeadline) {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    auth = await getAuth(tabId);
-  }
-  if (!auth) return null;
-
-  let extras: SessionExtras | null = null;
-  if (tabId !== undefined) {
-    try {
-      const res = (await chrome.tabs.sendMessage(tabId, {
-        type: "READ_SESSION",
-      })) as ExtrasResponse;
-      extras = res?.extras ?? null;
-    } catch {
-      // Content script not present on this page.
+  if (!auth) {
+    // Reloading an unpacked extension disconnects existing content scripts
+    // without firing permissions.onAdded. Leave a connected, signed-out page
+    // alone unless the user explicitly asks us to retry.
+    if (retry || (tab.status !== "loading" && (await readExtras(tabId)) === undefined)) {
+      await startRecovery(tab, retry);
+    }
+    const deadline =
+      recoveryDeadlines.get(tabId) ?? (tab.status === "loading" ? Date.now() + 10_000 : 0);
+    while (!auth && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      auth = await getAuth(tabId);
     }
   }
+  if (!auth) return null;
+  recoveryDeadlines.delete(tabId);
+  const extras = await readExtras(tabId);
 
   const fresh: SessionContext = {
     token: auth.token,

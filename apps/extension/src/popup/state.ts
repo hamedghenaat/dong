@@ -160,8 +160,12 @@ export const usePopupStore = create<PopupState>((set, get) => ({
   async reload(silent = false) {
     const { url } = get();
     if (!url) return;
+    const retry = !silent && get().status === "not-authenticated";
     if (!silent) set({ status: "loading", errorMessage: undefined });
-    const result = await loadInvoice(deps, url);
+    const result = await loadInvoice(
+      retry ? { ...deps, session: new ChromeSessionContextProvider(true) } : deps,
+      url,
+    );
     switch (result.status) {
       case "snapshot-ready": {
         const prefs = await localData.getPreferences();

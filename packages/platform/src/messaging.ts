@@ -25,6 +25,8 @@ export interface ExecuteRequestMessage {
 /** popup -> background: read the session context captured on the active tab. */
 export interface GetSessionMessage {
   type: "GET_SESSION";
+  /** Explicit retry may refresh a connected page with no observed session. */
+  retry?: boolean;
 }
 
 /** popup -> background: read a localStorage key from the active tab's page. */
