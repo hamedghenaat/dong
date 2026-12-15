@@ -20,7 +20,7 @@
  */
 
 import { computeInvoice, type ComputedInvoice, type InvoiceSnapshot } from "@snappdong/core-domain";
-import type { InvoiceSource, Provider, SessionContext } from "@snappdong/providers";
+import type { InvoiceSource, LocalBasket, Provider, SessionContext } from "@snappdong/providers";
 import type {
   ProviderResolver,
   RequestExecutor,
@@ -63,7 +63,7 @@ export async function loadInvoice(
   const provider = deps.resolveProvider(pageUrl);
   if (!provider) return { status: "unsupported-site" };
 
-  let ctx;
+  let ctx: SessionContext | null;
   try {
     ctx = await deps.session.get();
   } catch (err) {
@@ -81,47 +81,44 @@ export async function loadInvoice(
   // A failure on one source must NOT abort the flow — fall through to the next.
   let lastError: string | undefined;
   let gotData = false; // fetched a raw payload for at least one source
-  let basketTried = false;
+  // Multiple restaurants can have baskets at once. The most recent network
+  // observation may belong to another tab, so bind both sources to the URL.
+  const code = provider.basketVendorCode?.(pageUrl);
+  const local = await readLocalBasket(provider, deps, code);
+  const checkout = provider.isBasketPage?.(pageUrl);
+  const vendorId = code ? (local?.vendorId ?? ctx?.vendorMap?.[code]) : undefined;
+  const estimate = () => {
+    if (!local?.products.length || !provider.adaptLocalBasket) return null;
+    const result = provider.adaptLocalBasket(local, ctx?.vendorInfo?.[local.vendorCode]);
+    return result.kind === "snapshot" ? ready("basket", result.snapshot) : null;
+  };
+  const preferServer = ctx?.serverBasketActive || (checkout && (ctx?.basketId || vendorId));
+  if (!preferServer) {
+    const fallback = estimate();
+    if (fallback) return fallback;
+  }
 
-  // 1. Server basket, exact. The worker sets `serverBasketActive` when SnappFood's
-  //    own basket call was seen on this tab, so the basket is current. Also try when
-  //    we have a basketId and are on the checkout (/basket) page. Its GET reconciles,
-  //    so it beats the local estimate. (Service worker calls may lack tab id.)
-  if (
-    ctx &&
-    token &&
-    (ctx.serverBasketActive || (ctx.basketId && provider.isBasketPage?.(pageUrl)))
-  ) {
-    basketTried = true;
+  if (ctx && token) {
     try {
-      const raw = await deps.executor.execute(provider.basketRequest(ctx));
+      // Derive the target using the signed-in user's existing provider logic
+      // when a restaurant was selected, ignoring any stale captured basket id.
+      const target = vendorId ? { ...ctx, basketId: undefined, vendorId } : ctx;
+      const raw = await deps.executor.execute(provider.basketRequest(target));
       gotData = true;
       const result = provider.adapt("basket", raw);
-      if (result.kind === "snapshot")
-        return ready("basket", await withLocalTitles(result.snapshot, provider, deps));
-      lastError = undefined; // empty: basket was cleared, keep going
+      if (
+        result.kind === "snapshot" &&
+        (!vendorId || String(result.snapshot.vendor.id) === String(vendorId))
+      ) {
+        return ready("basket", withLocalTitles(result.snapshot, local));
+      }
     } catch (err) {
       lastError = errorMessage(err);
     }
   }
-
-  // 2. Local basket (the frontend cart in localStorage). It is an estimate, but it
-  //    needs no network.
-  const local = await computeLocalBasket(provider, deps, ctx);
-  if (local) return ready("basket", local);
-
-  // 3. Server basket GET fallback (authenticated), unless step 1 already tried it.
-  if (ctx && token && !basketTried) {
-    try {
-      const raw = await deps.executor.execute(provider.basketRequest(ctx));
-      gotData = true;
-      const result = provider.adapt("basket", raw);
-      if (result.kind === "snapshot")
-        return ready("basket", await withLocalTitles(result.snapshot, provider, deps));
-      lastError = undefined;
-    } catch (err) {
-      lastError = errorMessage(err);
-    }
+  if (preferServer) {
+    const fallback = estimate();
+    if (fallback) return fallback;
   }
 
   // 4. Pending (paid, in-progress) orders -> fetch each one's full detail. One
@@ -191,35 +188,17 @@ async function loadPendingOrders(
   return { entries: resolved.filter((e): e is OrderEntry => e !== null), gotData: true };
 }
 
-/**
- * Compute an invoice from the frontend (localStorage) basket, for when the
- * server has no basket yet. Returns null when there is no local basket or the
- * provider can't compute one.
- */
-async function computeLocalBasket(
-  provider: Provider,
-  deps: LoadInvoiceDeps,
-  ctx: SessionContext | null,
-): Promise<InvoiceSnapshot | null> {
-  if (!provider.adaptLocalBasket) return null;
-  const basket = await readLocalBasket(provider, deps);
-  if (!basket || basket.products.length === 0) return null;
-  const vendor = ctx?.vendorInfo?.[basket.vendorCode];
-  const result = provider.adaptLocalBasket(basket, vendor);
-  return result.kind === "snapshot" ? result.snapshot : null;
-}
-
 /** Read and parse the frontend (localStorage) basket. Null when unavailable. */
-async function readLocalBasket(provider: Provider, deps: LoadInvoiceDeps) {
+async function readLocalBasket(provider: Provider, deps: LoadInvoiceDeps, code?: string) {
   if (!deps.localStorage || !provider.parseLocalBasket) return null;
   if (!provider.localBasketStorageKey) return null;
   let raw: string | null;
   try {
     raw = await deps.localStorage.read(provider.localBasketStorageKey);
+    return provider.parseLocalBasket(raw, code);
   } catch {
     return null;
   }
-  return provider.parseLocalBasket(raw);
 }
 
 /**
@@ -227,28 +206,16 @@ async function readLocalBasket(provider: Provider, deps: LoadInvoiceDeps) {
  * keeps does. Copy each title across by product id. Amounts are never touched.
  * Any failure returns the snapshot unchanged.
  */
-async function withLocalTitles(
-  snapshot: InvoiceSnapshot,
-  provider: Provider,
-  deps: LoadInvoiceDeps,
-): Promise<InvoiceSnapshot> {
-  try {
-    const local = await readLocalBasket(provider, deps);
-    if (!local) return snapshot;
-    const titles = new Map<string | number, string>();
-    for (const p of local.products) if (p.title) titles.set(p.id, p.title);
-    if (titles.size === 0) return snapshot;
-    return {
-      ...snapshot,
-      lines: snapshot.lines.map((line) => {
-        if (line.title) return line;
-        const title = line.productId !== undefined ? titles.get(line.productId) : undefined;
-        return title ? { ...line, title } : line;
-      }),
-    };
-  } catch {
-    return snapshot;
-  }
+function withLocalTitles(snapshot: InvoiceSnapshot, local: LocalBasket | null): InvoiceSnapshot {
+  if (!local) return snapshot;
+  const titles = new Map(local.products.map((p) => [String(p.id), p.title]));
+  return {
+    ...snapshot,
+    lines: snapshot.lines.map((line) => {
+      const title = titles.get(String(line.productId));
+      return line.title || !title ? line : { ...line, title };
+    }),
+  };
 }
 
 function errorMessage(err: unknown): string {

@@ -36,7 +36,7 @@ interface RawCoupon {
 }
 
 interface RawVendorBasket {
-  vendor?: { vendorCode?: string; name?: string };
+  vendor?: { id?: number; vendorCode?: string; name?: string };
   basketType?: string;
   addressId?: number;
   expeditionType?: string;
@@ -73,7 +73,9 @@ function normalizeProduct(p: RawProduct): LocalBasketProduct | null {
   const product = typeof p.productTitle === "string" ? p.productTitle.trim() : "";
   const variant = typeof p.title === "string" ? p.title.trim() : "";
   const title =
-    product && variant && product !== variant ? product + " - " + variant : product || variant;
+    product && variant && !variant.startsWith(product)
+      ? product + " - " + variant
+      : variant || product;
   return {
     id: normalizedId,
     count,
@@ -109,6 +111,11 @@ function toLocalBasket(vendorCode: string, raw: RawVendorBasket): LocalBasket | 
   const coupon = normalizeCoupon(raw.selectedCoupon);
   return {
     vendorCode,
+    ...(typeof raw.vendor?.id === "number" &&
+    Number.isSafeInteger(raw.vendor.id) &&
+    raw.vendor.id > 0
+      ? { vendorId: raw.vendor.id }
+      : {}),
     ...(raw.vendor?.name ? { vendorName: raw.vendor.name } : {}),
     ...(raw.basketType ? { basketType: raw.basketType } : {}),
     ...(raw.addressId !== undefined ? { addressId: raw.addressId } : {}),
@@ -121,10 +128,13 @@ function toLocalBasket(vendorCode: string, raw: RawVendorBasket): LocalBasket | 
 }
 
 /**
- * Given the raw `persist:root` string, return the active local basket (the most
+ * Given the raw `persist:root` string, return the requested vendor basket (otherwise the most
  * recently updated vendor basket that has products), or null if none.
  */
-export function parseLocalBasket(persistRoot: string | null | undefined): LocalBasket | null {
+export function parseLocalBasket(
+  persistRoot: string | null | undefined,
+  requestedCode?: string,
+): LocalBasket | null {
   if (!persistRoot) return null;
   let root: { baskets?: string };
   try {
@@ -145,6 +155,7 @@ export function parseLocalBasket(persistRoot: string | null | undefined): LocalB
   let bestUpdatedAt = -1;
   for (const [vendorCode, raw] of Object.entries(baskets)) {
     const code = raw?.vendor?.vendorCode ?? vendorCode;
+    if (requestedCode && code !== requestedCode) continue;
     const candidate = toLocalBasket(code, raw);
     if (!candidate) continue;
     const updatedAt = Number(raw?.updatedAt) || 0;

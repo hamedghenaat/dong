@@ -343,3 +343,69 @@ describe("loadInvoice", () => {
     },
   );
 });
+
+describe("multiple restaurant baskets", () => {
+  const stored = JSON.stringify({
+    baskets: JSON.stringify({
+      older: {
+        vendor: { id: 443818, name: "First", vendorCode: "older" },
+        updatedAt: 1,
+        products: [{ id: "38451359-normal", count: 1, price: 659500, title: "First item" }],
+      },
+      newer: {
+        vendor: { id: 222, name: "Second", vendorCode: "newer" },
+        updatedAt: 2,
+        products: [{ id: 2, count: 1, price: 470000, title: "Second item" }],
+      },
+    }),
+  });
+  const deps: LoadInvoiceDeps = {
+    ...depsWith({ execute: async () => snappfoodFixtures.basketFlatGetSample }),
+    session: {
+      get: async () => ({
+        token: "header.eyJ1c2VySWQiOiIxMDAwMDAwMCJ9.sig",
+        query: {},
+        basketId: "user-10000000222",
+        serverBasketActive: true,
+      }),
+    },
+    localStorage: { read: async () => stored },
+  };
+  it("uses the restaurant from the URL for the GET and product names after switching tabs", async () => {
+    let path = "";
+    const result = await loadInvoice(
+      {
+        ...deps,
+        executor: {
+          execute: async (spec) => {
+            path = new URL(spec.url).pathname;
+            return snappfoodFixtures.basketFlatGetSample;
+          },
+        },
+      },
+      "https://snappfood.ir/basket/?code=older",
+    );
+    expect(path).toBe("/mobile/v2/basket/user-10000000443818");
+    expect(result).toMatchObject({
+      status: "snapshot-ready",
+      computed: { payableTotal: 572487, lines: [{ title: "First item" }] },
+    });
+  });
+  it("rejects a response for another vendor and estimates only the selected basket", async () => {
+    const result = await loadInvoice(deps, "https://snappfood.ir/basket/?code=newer");
+    expect(result).toMatchObject({
+      status: "snapshot-ready",
+      computed: { payableTotal: 470000, lines: [{ title: "Second item", approximate: true }] },
+    });
+  });
+  it("uses the requested restaurant on a menu even without a session", async () => {
+    const result = await loadInvoice(
+      { ...deps, session: { get: async () => null } },
+      "https://snappfood.ir/restaurant/menu/sample-r-older/",
+    );
+    expect(result).toMatchObject({
+      status: "snapshot-ready",
+      computed: { lines: [{ title: "First item" }] },
+    });
+  });
+});

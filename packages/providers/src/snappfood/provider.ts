@@ -126,6 +126,12 @@ export const snappfoodProvider: Provider = {
     return pathname === "/basket" || pathname === "/basket/";
   },
 
+  basketVendorCode(url: string) {
+    const page = new URL(url);
+    if (this.isBasketPage?.(url)) return page.searchParams.get("code") || undefined;
+    return page.pathname.match(/\/menu\/[^/]+-r-([a-z0-9]+)\/?$/i)?.[1];
+  },
+
   basketRequest(ctx: SessionContext): RequestSpec {
     const id = resolveBasketId(ctx);
     const path = id ? `/mobile/v2/basket/${encodeURIComponent(id)}` : "/mobile/v2/basket/";
@@ -239,9 +245,7 @@ export const snappfoodProvider: Provider = {
 
   localBasketStorageKey: "persist:root",
 
-  parseLocalBasket(raw: string | null) {
-    return parseLocalBasket(raw);
-  },
+  parseLocalBasket,
 
   adaptLocalBasket(basket: LocalBasket, vendor?: VendorInfo): AdaptResult {
     return adaptLocalBasket(basket, vendor);

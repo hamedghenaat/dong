@@ -180,12 +180,6 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
 async function executeRequest(spec: RequestSpec): Promise<unknown> {
   assertAllowedRequest(spec);
-  let path = spec.url;
-  try {
-    path = new URL(spec.url).pathname;
-  } catch {
-    /* keep raw url */
-  }
   const response = await fetch(spec.url, {
     method: spec.method,
     headers: spec.headers,
@@ -194,7 +188,7 @@ async function executeRequest(spec: RequestSpec): Promise<unknown> {
     cache: "no-store",
   });
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status} ${path}`);
+    throw new Error(`HTTP ${response.status}`);
   }
   return response.json();
 }

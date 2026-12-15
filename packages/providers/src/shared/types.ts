@@ -80,6 +80,7 @@ export interface LocalBasketCoupon {
  * server has no basket yet (pre-checkout).
  */
 export interface LocalBasket {
+  vendorId?: number;
   vendorCode: string;
   vendorName?: string;
   basketType?: string;
@@ -129,6 +130,7 @@ export interface Provider {
   matchesUrl(url: string): boolean;
   /** True when a known server basket should take priority over a local estimate. */
   isBasketPage?(url: string): boolean;
+  basketVendorCode?(url: string): string | undefined;
   /** Build the request to read the active basket. */
   basketRequest(ctx: SessionContext): RequestSpec;
   /**
@@ -167,7 +169,7 @@ export interface Provider {
    */
   localBasketStorageKey?: string;
   /** Parse the raw localStorage value into a normalized local basket, or null. */
-  parseLocalBasket?(raw: string | null): LocalBasket | null;
+  parseLocalBasket?(raw: string | null, vendorCode?: string): LocalBasket | null;
   /** Compute an invoice snapshot directly from the local basket (pre-checkout). */
   adaptLocalBasket?(basket: LocalBasket, vendor?: VendorInfo): AdaptResult;
 }
