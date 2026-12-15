@@ -19,7 +19,7 @@ import pkg from "../package.json";
 export default defineManifest({
   manifest_version: 3,
   name: "Dong",
-  description: "محاسبهٔ مبلغ نهایی هر آیتم و تقسیم صورتحساب در اسنپ‌فود — کاملاً محلی و خصوصی.",
+  description: "محاسبهٔ مبلغ نهایی هر آیتم و تقسیم صورتحساب در اسنپ‌فود.",
   version: pkg.version,
   icons: {
     "16": "src/assets/icon-16.png",

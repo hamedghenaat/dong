@@ -1,3 +1,4 @@
+import { WithAbout } from "../About.js";
 import { historyCategories } from "@snappdong/providers";
 import { ThemePicker } from "../ThemePicker.js";
 import { useEffect, type ReactNode } from "react";
@@ -12,7 +13,6 @@ import {
   SplitEditor,
   ReorderList,
   Header,
-  HeaderAction,
   Icon,
   fa,
 } from "@snappdong/ui";
@@ -45,7 +45,7 @@ export function App() {
   }, []);
 
   const headerAction = (
-    <div className="dong-tools">
+    <>
       <ThemePicker compact />
       {!isPoppedOut() && (
         <button
@@ -57,9 +57,9 @@ export function App() {
           <Icon name="popout" size={17} />
         </button>
       )}
-    </div>
+    </>
   );
-  return <HeaderAction.Provider value={headerAction}>{renderScreen(s)}</HeaderAction.Provider>;
+  return <WithAbout tools={headerAction}>{renderScreen(s)}</WithAbout>;
 }
 
 function renderScreen(s: ReturnType<typeof usePopupStore.getState>): ReactNode {

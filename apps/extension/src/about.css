@@ -1,0 +1,64 @@
+.dong-about {
+  display: grid;
+  gap: 12px;
+}
+.dong-about-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dong-about > p {
+  color: var(--sd-muted);
+}
+.dong-about-author {
+  border-radius: 12px;
+  background: var(--sd-bg);
+  border: 1px solid var(--sd-border);
+}
+.dong-about-author header {
+  padding: 14px;
+  text-align: center;
+  background: var(--sd-good-weak);
+  border-radius: 11px 11px 0 0;
+  color: var(--sd-good);
+  font-size: 13px;
+}
+.dong-about-author h3 {
+  font-size: 20px;
+  margin-top: 2px;
+}
+.dong-about-author a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  min-height: 48px;
+  border-top: 1px solid var(--sd-border);
+  text-decoration: none;
+}
+.dong-about-author a:last-child {
+  border-radius: 0 0 11px 11px;
+}
+.dong-about-author a:hover {
+  background: var(--sd-good-weak);
+}
+.dong-about-author a:focus-visible {
+  outline-offset: -3px;
+}
+.dong-about-author a span {
+  font-weight: 650;
+  color: var(--sd-fg);
+}
+.dong-about-author bdi {
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.dong-about-author a:hover bdi {
+  text-decoration: underline;
+}
+.dong-about > .sd-muted {
+  text-align: center;
+  font-size: 12px;
+}

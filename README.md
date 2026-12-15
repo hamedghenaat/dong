@@ -1,5 +1,7 @@
 # Dong 🍉
 
+Made by [Hamed Ghenaat](https://hamedghenaat.com/). · [راهنمای فارسی](docs/Dong.fa.md)
+
 A privacy-first Chrome (Manifest V3) extension for **snappfood.ir** that computes
 the **true final payable amount per item** in your basket or pending order — after
 item discounts, basket coupons, VAT (calculated _after_ discounts), and VAT-free

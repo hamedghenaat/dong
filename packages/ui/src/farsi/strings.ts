@@ -5,6 +5,17 @@
 
 export const fa = {
   appName: "Dong",
+  about: {
+    title: "دربارهٔ Dong",
+    description:
+      "با Dong می‌توانید هزینهٔ سفارش اسنپ‌فود را با احتساب تخفیف‌ها و هزینهٔ ارسال بین دوستانتان تقسیم کنید.",
+    creator: "طراحی و توسعه",
+    website: "وب‌سایت",
+    email: "ایمیل",
+    linkedin: "لینکدین",
+    repository: "گیت‌هاب",
+    version: "نسخهٔ",
+  },
   theme: {
     toggle: "حالت تاریک",
     failed: "ذخیرهٔ حالت نمایش ممکن نشد.",

@@ -1,3 +1,4 @@
+import { WithAbout } from "../About.js";
 import { themeReady } from "../ThemePicker.js";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,7 +10,9 @@ if (root) {
   void themeReady.then(() =>
     createRoot(root).render(
       <StrictMode>
-        <Options />
+        <WithAbout settings>
+          <Options />
+        </WithAbout>
       </StrictMode>,
     ),
   );
