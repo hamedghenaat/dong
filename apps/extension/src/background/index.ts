@@ -34,7 +34,7 @@ import type {
   ExtrasResponse,
   SessionExtras,
 } from "@snappdong/platform";
-import { getTargetTabId } from "@snappdong/platform";
+import { getTargetTab, getTargetTabId, SNAPPFOOD_ORIGIN } from "@snappdong/platform";
 import { snappfoodProvider, type RequestSpec, type SessionContext } from "@snappdong/providers";
 import { assertAllowedRequest } from "./request-guard.js";
 import { classifyApiCall, isOwnRequest, parseAuthObservation } from "./token-capture.js";
@@ -51,6 +51,23 @@ const REFRESH_DEBOUNCE_MS = 1500;
 const refreshTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 // --- Top-level listener setup (MV3 requires synchronous registration) ----
+// A native permission prompt can destroy the popup. Keep the one-time refresh
+// here so granting access also works when the popup is no longer alive.
+let grantDeadline = 0;
+chrome.permissions.onAdded.addListener(({ origins }) => {
+  if (!origins?.includes(SNAPPFOOD_ORIGIN)) return;
+  grantDeadline = Date.now() + 10000;
+  void getTargetTab()
+    .then((tab) => {
+      if (tab?.id !== undefined && tab.url?.startsWith("https://snappfood.ir/")) {
+        return chrome.tabs.reload(tab.id);
+      }
+    })
+    .catch(() => {
+      /* The tab was closed during the permission prompt. */
+    });
+});
+
 try {
   chrome.webRequest.onSendHeaders.addListener(
     (details) => {
@@ -252,7 +269,13 @@ async function refreshBadge(tabId: number): Promise<void> {
  */
 async function readActiveTabSession(): Promise<SessionResponse["session"]> {
   const tabId = await getTargetTabId();
-  const auth = await getAuth(tabId);
+  let auth = await getAuth(tabId);
+  // A page load finishing does not mean the PWA has made an authenticated
+  // request yet. Wait only during first-run setup, including a reopened popup.
+  while (!auth && Date.now() < grantDeadline) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    auth = await getAuth(tabId);
+  }
   if (!auth) return null;
 
   let extras: SessionExtras | null = null;

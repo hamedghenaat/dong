@@ -153,12 +153,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
       set({ status: "permission-required" });
       return;
     }
-    // Reload the tab so the content scripts inject at document_start under the
-    // newly granted permission and can capture the session.
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id) {
-      await reloadTab(tab.id);
-    }
+    // The worker handles the permission event even if Brave closes this popup.
     await get().reload();
   },
 
@@ -217,7 +212,12 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     // an in-progress split or the reorder picker when a new payload arrives.
     const st = get().status;
     // Silent so the view doesn't flash to "loading" and an open split is kept.
-    if (st === "snapshot-ready" || st === "no-active-order" || st === "pending-list")
+    if (
+      st === "snapshot-ready" ||
+      st === "no-active-order" ||
+      st === "pending-list" ||
+      st === "not-authenticated"
+    )
       void get().reload(true);
   },
 
@@ -484,21 +484,4 @@ async function setBadgeForActiveTab(text: string): Promise<void> {
   } catch {
     /* badge is best-effort */
   }
-}
-
-function reloadTab(tabId: number): Promise<void> {
-  return new Promise((resolve) => {
-    const listener = (updatedTabId: number, info: chrome.tabs.TabChangeInfo) => {
-      if (updatedTabId === tabId && info.status === "complete") {
-        chrome.tabs.onUpdated.removeListener(listener);
-        // Give the PWA a moment to fire its first API call so the token is captured.
-        setTimeout(resolve, 800);
-      }
-    };
-    chrome.tabs.onUpdated.addListener(listener);
-    chrome.tabs.reload(tabId).catch(() => {
-      chrome.tabs.onUpdated.removeListener(listener);
-      resolve();
-    });
-  });
 }
