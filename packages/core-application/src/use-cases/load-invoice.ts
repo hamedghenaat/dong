@@ -2,9 +2,8 @@
  * Load-invoice use-case.
  *
  * Orchestrates: pick provider by URL -> get session -> try sources in this order:
- *   1. server basket (exact) — only when the worker saw SnappFood's own basket
- *                       call on this tab (`serverBasketActive`). An authenticated
- *                       GET made here is then the current basket and wins.
+ *   1. server basket (exact) — when the worker saw a basket call on this tab,
+ *                       or the basket page has a known server basket ID.
  *   2. local basket   — the frontend cart kept in the page's localStorage
  *                       (where it lives BEFORE checkout). An estimate.
  *   3. server basket  — an authenticated GET (exists during/after checkout), when
@@ -85,9 +84,14 @@ export async function loadInvoice(
   let basketTried = false;
 
   // 1. Server basket, exact. The worker sets `serverBasketActive` when SnappFood's
-  //    own basket call was seen on this tab, so the basket is current. Its GET
-  //    reconciles, so it beats the local estimate.
-  if (ctx && token && ctx.serverBasketActive) {
+  //    own basket call was seen on this tab, so the basket is current. Also try when
+  //    we have a basketId and are on the checkout (/basket) page. Its GET reconciles,
+  //    so it beats the local estimate. (Service worker calls may lack tab id.)
+  if (
+    ctx &&
+    token &&
+    (ctx.serverBasketActive || (ctx.basketId && provider.isBasketPage?.(pageUrl)))
+  ) {
     basketTried = true;
     try {
       const raw = await deps.executor.execute(provider.basketRequest(ctx));

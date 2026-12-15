@@ -278,4 +278,68 @@ describe("loadInvoice", () => {
     const result = await loadInvoice(depsWith(executor), "https://snappfood.ir/checkout");
     expect(result).toEqual({ status: "error", message: "network down" });
   });
+
+  function basketDeps(execute: RequestExecutor["execute"]): LoadInvoiceDeps {
+    return {
+      ...depsWith({ execute }),
+      session: { get: async () => ({ token: "t", query: {}, basketId: "test-123" }) },
+      localStorage: { read: async () => estimateStorage },
+    };
+  }
+
+  it.each([
+    ["/basket", 1, 229800, 1003200],
+    ["/basket/?ref=menu", 3, 500000, 3031000],
+  ] as const)(
+    "uses the server's hunt discount on %s without a tab activity flag",
+    async (path, count, discount, total) => {
+      const deps = basketDeps(async () => ({
+        status: true,
+        data: {
+          products: [{ id: 31425111, price: 1149000, count, discount: 0, toppings: [] }],
+          prices: [
+            { alias: "TOTAL_PRICE", value: 1149000 * count },
+            { alias: "VAT_PRICE", value: 0 },
+            { alias: "DELIVERY_PRICE", value: 84000 },
+            {
+              alias: "TOTAL_DISCOUNT_PRICE",
+              value: discount,
+              details: [{ alias: "GEM_BENEFIT", value: discount }],
+            },
+          ],
+          total,
+        },
+      }));
+      const result = await loadInvoice(deps, "https://snappfood.ir" + path);
+      expect(result).toMatchObject({
+        status: "snapshot-ready",
+        computed: {
+          reconciled: true,
+          payableTotal: total,
+          couponDiscountTotal: discount,
+          sharedCharges: [{ kind: "delivery", amount: 84000 }],
+        },
+      });
+    },
+  );
+
+  it.each([
+    ["/basket/", 1],
+    ["/restaurant/menu/x", 0],
+  ] as const)(
+    "retains a local estimate on %s when the server is unavailable",
+    async (path, expectedCalls) => {
+      let calls = 0;
+      const deps = basketDeps(async () => {
+        calls++;
+        throw new Error("offline");
+      });
+      const result = await loadInvoice(deps, "https://snappfood.ir" + path);
+      expect(calls).toBe(expectedCalls);
+      expect(result).toMatchObject({
+        status: "snapshot-ready",
+        computed: { subtotalGross: 999999 },
+      });
+    },
+  );
 });

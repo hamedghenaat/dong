@@ -127,6 +127,8 @@ export interface Provider {
   id: string;
   /** True when this provider handles the given page URL. */
   matchesUrl(url: string): boolean;
+  /** True when a known server basket should take priority over a local estimate. */
+  isBasketPage?(url: string): boolean;
   /** Build the request to read the active basket. */
   basketRequest(ctx: SessionContext): RequestSpec;
   /**

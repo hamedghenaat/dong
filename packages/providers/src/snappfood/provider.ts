@@ -121,6 +121,11 @@ export const snappfoodProvider: Provider = {
     }
   },
 
+  isBasketPage(url: string): boolean {
+    const { pathname } = new URL(url);
+    return pathname === "/basket" || pathname === "/basket/";
+  },
+
   basketRequest(ctx: SessionContext): RequestSpec {
     const id = resolveBasketId(ctx);
     const path = id ? `/mobile/v2/basket/${encodeURIComponent(id)}` : "/mobile/v2/basket/";
