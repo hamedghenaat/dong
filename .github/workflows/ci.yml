@@ -73,13 +73,13 @@ jobs:
       - name: Package extension (manifest.json at zip root)
         run: |
           cd apps/extension/dist
-          zip -r ../../../dangi-dong.zip .
+          zip -r ../../../dong.zip .
 
       - name: Upload extension artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dangi-dong-extension
-          path: dangi-dong.zip
+          name: dong-extension
+          path: dong.zip
           if-no-files-found: error
 
   # Stage 4 — deploy to the Chrome Web Store (only on the `prod` branch).
@@ -93,12 +93,12 @@ jobs:
       - name: Download extension artifact
         uses: actions/download-artifact@v4
         with:
-          name: dangi-dong-extension
+          name: dong-extension
 
       - name: Upload & publish to Chrome Web Store
         uses: mnao305/chrome-extension-upload@v5.0.0
         with:
-          file-path: dangi-dong.zip
+          file-path: dong.zip
           extension-id: ${{ secrets.CHROME_EXTENSION_ID }}
           client-id: ${{ secrets.CHROME_CLIENT_ID }}
           client-secret: ${{ secrets.CHROME_CLIENT_SECRET }}

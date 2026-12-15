@@ -7,21 +7,35 @@
 }
 
 :root {
-  --sd-bg: #fff;
-  --sd-page: #f8f8f3;
-  --sd-fg: #18372f;
-  --sd-muted: #51665e;
-  --sd-border: #dce5df;
-  --sd-accent: #b52b48;
-  --sd-accent-hover: #9c223c;
-  --sd-accent-weak: #f8e9eb;
-  --sd-good: #126148;
-  --sd-good-weak: #eaf3ed;
-  --sd-warn: #78520a;
-  --sd-warn-weak: #fff2d6;
+  color-scheme: light dark;
+  --sd-bg: light-dark(#fff, #202d27);
+  --sd-page: light-dark(#f8f8f3, #151e19);
+  --sd-fg: light-dark(#18372f, #eef5eb);
+  --sd-muted: light-dark(#51665e, #b6c8bb);
+  --sd-border: light-dark(#dce5df, #42564b);
+  --sd-input-border: light-dark(#83988b, #82998a);
+  --sd-accent: light-dark(#b52b48, #ff8096);
+  --sd-accent-hover: light-dark(#9c223c, #ffa0b0);
+  --sd-accent-ink: light-dark(#fff, #34121c);
+  --sd-accent-weak: light-dark(#f8e9eb, #432830);
+  --sd-good: light-dark(#126148, #a4dfbc);
+  --sd-good-weak: light-dark(#eaf3ed, #263d31);
+  --sd-good-hover: light-dark(#dfece4, #324b3e);
+  --sd-good-border: light-dark(#b9d1c5, #597b68);
+  --sd-good-border-hover: light-dark(#a4c4b4, #82ac95);
+  --sd-warn: light-dark(#78520a, #f8d48e);
+  --sd-warn-weak: light-dark(#fff2d6, #413321);
   --sd-pad: 16px;
-  scrollbar-color: #7a9385 var(--sd-page);
+  scrollbar-color: light-dark(#7a9385, #82998a) var(--sd-page);
   scrollbar-width: thin;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -30,7 +44,7 @@
 
 ::selection {
   color: var(--sd-fg);
-  background: #d7ecdf;
+  background: light-dark(#d7ecdf, #365f4b);
 }
 
 body {
@@ -157,7 +171,7 @@ html.dd-popout .sd-root {
 
 .sd-popout:hover {
   background: var(--sd-good-weak);
-  border-color: #a4c4b4;
+  border-color: var(--sd-good-border-hover);
 }
 
 .sd-muted {
@@ -176,7 +190,7 @@ html.dd-popout .sd-root {
   border: 1px solid transparent;
   border-radius: 10px;
   background: var(--sd-accent);
-  color: #fff;
+  color: var(--sd-accent-ink);
   font: inherit;
   font-weight: 650;
   text-align: center;
@@ -189,7 +203,7 @@ html.dd-popout .sd-root {
 }
 
 .sd-btn.secondary {
-  border-color: #b9d1c5;
+  border-color: var(--sd-good-border);
   background: var(--sd-good-weak);
   color: var(--sd-good);
 }
@@ -203,7 +217,7 @@ html.dd-popout .sd-root {
 .sd-btn.secondary:hover:not(:disabled),
 .sd-btn.ghost:hover:not(:disabled),
 .sd-btn.quiet:hover:not(:disabled) {
-  background: #dfece4;
+  background: var(--sd-good-hover);
 }
 
 .sd-btn.quiet {
@@ -229,7 +243,7 @@ html.dd-popout .sd-root {
   min-width: 0;
   min-height: 42px;
   padding: 6px 10px;
-  border: 1px solid #83988b;
+  border: 1px solid var(--sd-input-border);
   border-radius: 8px;
   background: var(--sd-bg);
   caret-color: var(--sd-good);
@@ -256,7 +270,7 @@ button.sd-pill {
 }
 
 button.sd-pill:hover {
-  border-color: #a4c4b4;
+  border-color: var(--sd-good-border-hover);
 }
 
 .sd-pill.active {
@@ -318,19 +332,23 @@ button.sd-pill:hover {
   width: 56px;
   height: 56px;
   margin: 0 auto 16px;
-  border: 1px solid #cfe2d7;
+  border: 1px solid light-dark(#cfe2d7, #425f50);
   border-radius: 18px;
   background: var(--sd-good-weak);
   color: var(--sd-good);
 }
 
 .sd-state-symbol.error {
-  border-color: #eecad1;
+  border-color: light-dark(#eecad1, #794551);
   background: var(--sd-accent-weak);
   color: var(--sd-accent);
 }
 
 .sd-basket-illustration {
+  --sd-basket-handle: light-dark(#c6dcd0, #3c5949);
+  --sd-basket-detail: light-dark(#a8cbbb, #6e9a80);
+  --sd-basket-flesh: light-dark(#c73855, #ff8096);
+  --sd-basket-seed: light-dark(#18372f, #34121c);
   display: block;
   width: min(100%, 232px);
   height: auto;
@@ -355,7 +373,7 @@ button.sd-pill:hover {
   width: 26px;
   height: 26px;
   margin: 0 auto 12px;
-  border: 2px solid #cfe2d7;
+  border: 2px solid light-dark(#cfe2d7, #425f50);
   border-top-color: var(--sd-good);
   border-radius: 50%;
   animation: sd-spin 0.85s linear infinite;

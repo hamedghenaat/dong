@@ -7,6 +7,8 @@
 import type { Person, SharedAllocationMode, LineSplit } from "@snappdong/core-domain";
 import type { KeyValueStore } from "../ports.js";
 
+export const THEME_KEY = "snappdong.theme";
+
 const KEYS = {
   people: "snappdong.people",
   preferences: "snappdong.preferences",
@@ -67,6 +69,7 @@ export class LocalDataService {
     await Promise.all([
       this.store.remove(KEYS.people),
       this.store.remove(KEYS.preferences),
+      this.store.remove(THEME_KEY),
       this.store.remove(KEYS.sessions),
     ]);
   }

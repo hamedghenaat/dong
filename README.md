@@ -1,4 +1,4 @@
-# دَنگی دُنگ — Dangi Dong 🍉
+# Dong 🍉
 
 A privacy-first Chrome (Manifest V3) extension for **snappfood.ir** that computes
 the **true final payable amount per item** in your basket or pending order — after
@@ -10,8 +10,11 @@ SnappFood session Bearer token is captured by the background worker from the
 browser's own network requests (observe-only), kept **in memory only** (never
 written to disk), and never passed through page JavaScript.
 
+![Dong receipt in light and dark modes](docs/dong-themes.png)
+
 ## Features
 
+- **Night mode** — choose سیستم, روشن or تاریک from the header or settings. Dong follows your system by default and remembers your choice locally.
 - **Per-item final payable** — VAT-after-discount, item discounts, basket coupon
   allocated proportionally across taxable lines, delivery kept VAT-free.
 - **Live basket** — reads the current basket from the page; if the server has no

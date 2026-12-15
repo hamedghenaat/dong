@@ -1,8 +1,8 @@
-# Privacy Policy — Dangi Dong (دَنگی دُنگ)
+# Privacy Policy — Dong
 
-_Last updated: 2026-06-05_
+_Last updated: 2026-12-15_
 
-Dangi Dong is a privacy-first browser extension. It helps you understand the final
+Dong is a privacy-first browser extension. It helps you understand the final
 payable amount of each item in your SnappFood (snappfood.ir) basket or pending
 order and split it between people.
 
@@ -34,7 +34,7 @@ order and split it between people.
 
 Using `chrome.storage.local`, and never leaving your device:
 
-- your preferences (e.g. default split mode),
+- your preferences (e.g. default split mode and theme),
 - people names you add for splitting,
 - saved split sessions.
 

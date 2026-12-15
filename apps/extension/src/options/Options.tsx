@@ -1,3 +1,4 @@
+import { ThemePicker } from "../ThemePicker.js";
 import { useEffect, useRef, useState } from "react";
 import { fa, Header, Icon } from "@snappdong/ui";
 import {
@@ -139,6 +140,10 @@ export function Options() {
                 </p>
               )}
             </div>
+          </section>
+
+          <section>
+            <ThemePicker disabled={clearing} />
           </section>
 
           <section aria-labelledby="dd-privacy">

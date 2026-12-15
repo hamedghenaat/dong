@@ -13,7 +13,7 @@ const artwork = readFileSync(
 const browsers = process.env.ICON_BROWSER
   ? [process.env.ICON_BROWSER]
   : ["google-chrome", "brave-browser", "chromium", "chromium-browser"];
-const tempDir = mkdtempSync(join(tmpdir(), "dangi-dong-icons-"));
+const tempDir = mkdtempSync(join(tmpdir(), "dong-icons-"));
 const page = join(tempDir, "render.html");
 
 try {

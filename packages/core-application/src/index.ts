@@ -21,6 +21,7 @@ export {
 export {
   LocalDataService,
   DEFAULT_PREFERENCES,
+  THEME_KEY,
   type Preferences,
   type SavedSplitSession,
 } from "./services/local-data.js";

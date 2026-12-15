@@ -1,3 +1,4 @@
+import { ThemePicker } from "../ThemePicker.js";
 import { useEffect, type ReactNode } from "react";
 import {
   UnsupportedSite,
@@ -42,15 +43,20 @@ export function App() {
     };
   }, []);
 
-  const headerAction = isPoppedOut() ? null : (
-    <button
-      className="sd-popout"
-      onClick={() => void popOut()}
-      title={fa.popOut}
-      aria-label={fa.popOut}
-    >
-      <Icon name="popout" size={17} />
-    </button>
+  const headerAction = (
+    <div className="dong-tools">
+      <ThemePicker compact />
+      {!isPoppedOut() && (
+        <button
+          className="sd-popout"
+          onClick={() => void popOut()}
+          title={fa.popOut}
+          aria-label={fa.popOut}
+        >
+          <Icon name="popout" size={17} />
+        </button>
+      )}
+    </div>
   );
   return <HeaderAction.Provider value={headerAction}>{renderScreen(s)}</HeaderAction.Provider>;
 }

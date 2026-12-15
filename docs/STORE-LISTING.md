@@ -7,11 +7,11 @@ npm install
 npm run icons --workspace @snappdong/extension   # only needed after changing the logo
 npm test && npm run typecheck                     # green before shipping
 npm run build                                     # outputs apps/extension/dist
-( cd apps/extension/dist && zip -r ../../../snappdong.zip . )   # manifest.json at zip root
+( cd apps/extension/dist && zip -r ../../../dong.zip . )   # manifest.json at zip root
 ```
 
 Verify the zip has `manifest.json` at its root (not nested in a folder):
-`unzip -l snappdong.zip | grep manifest.json` should show `manifest.json`, not
+`unzip -l dong.zip | grep manifest.json` should show `manifest.json`, not
 `dist/manifest.json`.
 
 Bump the version in `apps/extension/package.json` before each upload — the store
@@ -32,9 +32,9 @@ rejects a re-upload of an already-published version.
 
 ## 4. Create the item & upload
 
-- Click **New item**, upload `snappdong.zip`.
+- Click **New item**, upload `dong.zip`.
 - **Listing**:
-  - Name: `دَنگی دُنگ | Dangi Dong`
+  - Name: `Dong`
   - Summary (Farsi): «محاسبهٔ مبلغ نهایی هر آیتم و تقسیم صورتحساب در اسنپ‌فود».
   - Description: explain per-item final price, VAT-after-discount, coupon
     allocation, and people-splitting; emphasize local-only/no-backend privacy.

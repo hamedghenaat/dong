@@ -1,3 +1,4 @@
+import { themeReady } from "../ThemePicker.js";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@snappdong/ui/styles.css";
@@ -15,9 +16,11 @@ try {
 
 const root = document.getElementById("root");
 if (root) {
-  createRoot(root).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
+  void themeReady.then(() =>
+    createRoot(root).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    ),
   );
 }

@@ -1,6 +1,6 @@
-# Contributing to Dangi Dong
+# Contributing to Dong
 
-Thanks for your interest in improving Dangi Dong. This guide explains how the code
+Thanks for your interest in improving Dong. This guide explains how the code
 is organized and how to work in it.
 
 ## Principles
