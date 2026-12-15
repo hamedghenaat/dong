@@ -4,7 +4,7 @@
 
 ```bash
 npm install
-npm run icons --workspace @snappdong/extension   # or replace src/assets/icon-*.png with real art
+npm run icons --workspace @snappdong/extension   # only needed after changing the logo
 npm test && npm run typecheck                     # green before shipping
 npm run build                                     # outputs apps/extension/dist
 ( cd apps/extension/dist && zip -r ../../../snappdong.zip . )   # manifest.json at zip root
@@ -19,7 +19,7 @@ rejects a re-upload of an already-published version.
 
 ## 2. Assets to prepare
 
-- **Icons**: 16 / 32 / 48 / 128 px (placeholders are generated; supply real art).
+- **Icons**: 16 / 32 / 48 / 128 px, generated from the popup’s watermelon logo.
 - **Screenshots**: at least one 1280×800 (or 640×400) PNG/JPEG — e.g. the per-item
   invoice and the split view.
 - **Optional**: 440×280 small promo tile.
@@ -82,7 +82,6 @@ first). Push to `prod` to ship.
 
 ## Notes / known follow-ups before a wide launch
 
-- Replace placeholder icons with final artwork.
 - Confirm currency unit (Toman vs Rial) against live data and adjust the formatter
   in `packages/ui/src/formatters/money.ts` if needed.
 - Validate the basket title enrichment and the pending-order path against a live

@@ -56,9 +56,11 @@ npm install
 npm test                                  # engine + adapter + use-case test suites
 npm run typecheck                         # strict type-check across the workspace
 npm run build                             # build the loadable extension into apps/extension/dist
-npm run icons --workspace @snappdong/extension   # (re)generate placeholder icons
+npm run icons --workspace @snappdong/extension   # regenerate the watermelon icons after a logo change
 npm run dev                               # Vite dev server with HMR
 ```
+
+The icon generator uses a local Chrome, Brave or Chromium installation. Set `ICON_BROWSER` to the browser executable if needed. The generated PNGs are checked in, so ordinary builds can skip this step.
 
 ### Load it in Chrome
 
