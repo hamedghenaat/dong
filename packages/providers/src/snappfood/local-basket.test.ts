@@ -65,4 +65,23 @@ describe("parseLocalBasket", () => {
     expect(basket!.vendorCode).toBe("new");
     expect(basket!.products[0]!.id).toBe(2);
   });
+
+  it("matches PWA product ids to server ids and avoids duplicate titles", () => {
+    const basket = parseLocalBasket(
+      persistRoot({
+        vendor: {
+          products: [
+            { id: "123-normal", count: 1, productTitle: " Pizza ", title: "Pizza" },
+            { id: "456", count: 1, productTitle: "Pizza", title: " Large " },
+            { id: "invalid-id", count: 1 },
+            { id: "9007199254740993-normal", count: 1 },
+          ],
+        },
+      }),
+    );
+    expect(basket?.products).toMatchObject([
+      { id: 123, title: "Pizza" },
+      { id: 456, title: "Pizza - Large" },
+    ]);
+  });
 });

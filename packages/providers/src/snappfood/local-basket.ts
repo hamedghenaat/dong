@@ -17,7 +17,7 @@ interface RawTopping {
 }
 
 interface RawProduct {
-  id?: number;
+  id?: number | string;
   count?: number;
   price?: number;
   title?: string;
@@ -46,8 +46,15 @@ interface RawVendorBasket {
   products?: RawProduct[];
 }
 
+// The PWA appends the basket type (e.g. "123-normal") to the numeric GET id.
+function normalizeProductId(id: RawProduct["id"]): number | null {
+  const value = typeof id === "string" ? Number(/^(\d+)(?:-\w+)?$/.exec(id)?.[1]) : id;
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
 function normalizeProduct(p: RawProduct): LocalBasketProduct | null {
-  if (p.id === undefined) return null;
+  const normalizedId = normalizeProductId(p.id);
+  if (normalizedId === null) return null;
   const count = Number(p.count) || 0;
   if (count <= 0) return null;
   const toppings = (p.toppings ?? [])
@@ -63,11 +70,12 @@ function normalizeProduct(p: RawProduct): LocalBasketProduct | null {
   // `productTitle` is the main product name the user sees (e.g. "خوراک جوجه کباب");
   // `title` is the variant/size (e.g. "ران (350 گرمی)"). Prefer the product name
   // and append the variant when it adds detail.
-  const base = p.productTitle || p.title;
-  const variant = p.productTitle && p.title && p.title !== p.productTitle ? p.title : undefined;
-  const title = base ? (variant ? `${base} - ${variant}` : base) : undefined;
+  const product = typeof p.productTitle === "string" ? p.productTitle.trim() : "";
+  const variant = typeof p.title === "string" ? p.title.trim() : "";
+  const title =
+    product && variant && product !== variant ? product + " - " + variant : product || variant;
   return {
-    id: p.id,
+    id: normalizedId,
     count,
     toppings,
     ...(typeof p.price === "number" ? { price: p.price } : {}),
