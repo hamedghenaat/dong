@@ -279,3 +279,46 @@ export const orderDetailSample = {
     },
   ],
 } as const;
+
+// Real flat GET `/mobile/v2/basket/<id>?fullResponse=true` for a product with a
+// required topping (packaging fee). Toppings carry only {id, count}: no price.
+// The topping value is the gap between TOTAL_PRICE and the product price.
+// Reconciles: TOTAL_PRICE 970000 + VAT 97000 + delivery 57000 = total 1124000.
+export const basketToppingGetSample = {
+  status: true,
+  data: {
+    id: "user-REDACTED",
+    prices: [
+      { alias: "TOTAL_PRICE", value: 970000 },
+      { alias: "VAT_PRICE", value: 97000 },
+      { alias: "DELIVERY_PRICE", value: 57000 },
+      { alias: "FOOD_PRO_SUBSCRIPTION", value: 0 },
+    ],
+    total: 1124000,
+    coupon_list: [
+      {
+        id: 1,
+        title: "ارسال رایگان",
+        is_selected: false,
+        is_auto_selected: false,
+        reward_packet: {
+          deliveryDiscount: { type: "percent", value: 100, maxDiscount: 50000 },
+          basketDiscount: null,
+          packagingDiscount: null,
+          taxDiscount: null,
+        },
+      },
+    ],
+    products: [
+      {
+        id: 38893005,
+        isSpecial: false,
+        count: 1,
+        price: 920000,
+        discount: 0,
+        toppings: [{ id: 38895119, count: 1 }],
+      },
+    ],
+    vendor: { id: 68781, name: "Test vendor" },
+  },
+} as const;

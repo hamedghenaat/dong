@@ -15,6 +15,7 @@ import {
   basketSample,
   basketRichSample,
   basketFlatGetSample,
+  basketToppingGetSample,
   reorderSample,
   pendingEmptySample,
   pendingActiveSample,
@@ -102,6 +103,44 @@ describe("adaptBasket (flat GET shape, live capture)", () => {
       { kind: "service", label: "هزینه خدمات", amount: 7500, vatFree: true },
     ]);
     expect(result.snapshot.reportedTotal).toBe(572487);
+  });
+});
+
+describe("adaptBasket (GET with an unpriced required topping)", () => {
+  it("spreads the topping value over the line so line gross equals TOTAL_PRICE", () => {
+    const result = adaptBasket(basketToppingGetSample);
+    if (result.kind !== "snapshot") throw new Error("expected snapshot");
+
+    expect(result.snapshot.lines).toHaveLength(1);
+    expect(result.snapshot.lines[0]!.grossLineTotal).toBe(970000);
+    expect(result.snapshot.lines[0]!.approximate).toBeUndefined();
+  });
+
+  it("reconciles to the server total: payableTotal 1124000", () => {
+    const result = adaptBasket(basketToppingGetSample);
+    if (result.kind !== "snapshot") throw new Error("expected snapshot");
+
+    const computed = computeInvoice(result.snapshot);
+    expect(computed.payableTotal).toBe(1124000);
+    expect(computed.reconciled).toBe(true);
+    expect(computed.reconciliationDelta).toBe(0);
+  });
+
+  it("accepts a coupon with basketDiscount: null and yields no coupon", () => {
+    const result = adaptBasket(basketToppingGetSample);
+    if (result.kind !== "snapshot") throw new Error("expected snapshot");
+    expect(result.snapshot.coupon).toBeUndefined();
+  });
+
+  it("accepts a coupon with reward_packet: null and yields no coupon", () => {
+    const raw = structuredClone(basketToppingGetSample) as unknown as {
+      data: { coupon_list: Array<{ reward_packet: unknown }> };
+    };
+    raw.data.coupon_list[0]!.reward_packet = null;
+    const result = adaptBasket(raw);
+    if (result.kind !== "snapshot") throw new Error("expected snapshot");
+    expect(result.snapshot.coupon).toBeUndefined();
+    expect(computeInvoice(result.snapshot).payableTotal).toBe(1124000);
   });
 });
 

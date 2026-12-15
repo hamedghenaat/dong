@@ -22,16 +22,21 @@ const priceEntry = z
   .object({
     alias: z.string(),
     value: z.number(),
-    details: z.array(z.object({ alias: z.string(), value: z.number() }).passthrough()).optional(),
+    details: z
+      .array(z.object({ alias: z.string(), value: z.number() }).passthrough())
+      .nullable()
+      .optional(),
   })
   .passthrough();
 
+// GET `/mobile/v2/basket/{id}` reports toppings as just `{id, count}` (no price).
+// The adapter reconciles the missing topping value against TOTAL_PRICE.
 const basketTopping = z
   .object({
     id: z.number(),
     title: z.string().optional(),
     count: z.number(),
-    price: z.number(),
+    price: optNum,
     discount: optNum,
     vat: optNum,
   })
@@ -57,6 +62,8 @@ const couponEntry = z
     id: z.number().optional(),
     is_selected: z.boolean().optional(),
     is_auto_selected: z.boolean().optional(),
+    // Real responses send `null` for "no basket discount" (e.g. a free-delivery
+    // coupon has `basketDiscount: null`), so both levels accept null.
     reward_packet: z
       .object({
         basketDiscount: z
@@ -66,9 +73,11 @@ const couponEntry = z
             maxDiscount: z.number().optional(),
           })
           .passthrough()
+          .nullable()
           .optional(),
       })
       .passthrough()
+      .nullable()
       .optional(),
   })
   .passthrough();
@@ -78,13 +87,14 @@ const basketObject = z
     id: z.string().optional(),
     isBasketValid: z.boolean().optional(),
     isSpecial: z.boolean().optional(),
-    prices: z.array(priceEntry).optional(),
-    total: z.number().optional(),
-    coupon_list: z.array(couponEntry).optional(),
-    products: z.array(basketProduct).optional(),
+    prices: z.array(priceEntry).nullable().optional(),
+    total: optNum,
+    coupon_list: z.array(couponEntry).nullable().optional(),
+    products: z.array(basketProduct).nullable().optional(),
     vendor: z
       .object({ id: z.union([z.number(), z.string()]), name: z.string() })
       .passthrough()
+      .nullable()
       .optional(),
   })
   .passthrough();

@@ -15,6 +15,7 @@
 
 import {
   allocate,
+  sum,
   type InvoiceSnapshot,
   type InvoiceLine,
   type CouponInfo,
@@ -76,12 +77,16 @@ export function adaptBasket(raw: unknown): AdaptResult {
   let aggregates: InvoiceSnapshot["aggregates"];
 
   if (isRich) {
+    // Count of unpriced topping units per product (GET basket toppings carry no price).
+    const unpricedUnits = products.map((p) =>
+      (p.toppings ?? []).reduce((acc, t) => acc + (t.price === undefined ? t.count : 0), 0),
+    );
     lines = products.map((p, i) => {
       const toppings = p.toppings ?? [];
       let gross = p.count * p.price;
       let discount = p.discount ?? 0;
       for (const t of toppings) {
-        gross += t.count * t.price;
+        gross += t.count * (t.price ?? 0);
         discount += t.discount ?? 0;
       }
       const vatPercent = p.vat ?? 0;
@@ -104,6 +109,19 @@ export function adaptBasket(raw: unknown): AdaptResult {
         }),
       };
     });
+    // Unpriced toppings are missing from the line gross. TOTAL_PRICE is the server's
+    // figure for the whole basket, so the shortfall is the unpriced toppings' value.
+    // Spread it over the lines that carry them (by units x line count). Never subtract.
+    const knownGross = sum(lines.map((l) => l.grossLineTotal));
+    const shortfall = totalPrice - knownGross;
+    const gapWeights = products.map((p, i) => unpricedUnits[i]! * p.count);
+    if (shortfall > 0 && gapWeights.some((w) => w > 0)) {
+      const extra = allocate(shortfall, gapWeights);
+      lines = lines.map((l, i) =>
+        extra[i]! > 0 ? { ...l, grossLineTotal: l.grossLineTotal + extra[i]! } : l,
+      );
+    }
+
     // TOTAL_DISCOUNT_PRICE is the authoritative total discount. Per-line product
     // discounts are already on the lines; the remainder is the basket-wide coupon.
     const sumItemDiscount = lines.reduce((acc, l) => acc + (l.itemDiscount ?? 0), 0);

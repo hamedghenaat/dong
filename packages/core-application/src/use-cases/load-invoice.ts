@@ -127,7 +127,8 @@ export async function loadInvoice(
   if (pending.entries.length > 1) return { status: "multiple-pending", orders: pending.entries };
   if (pending.gotData) {
     gotData = true;
-    lastError = pending.error;
+    // Keep an earlier basket error; a clean pending response must not erase it.
+    lastError = pending.error ?? lastError;
   }
 
   if (lastError !== undefined) return { status: "error", message: lastError };
