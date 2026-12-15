@@ -436,3 +436,38 @@ describe("snappfoodProvider", () => {
     expect(req.headers.authorization).toBe("Bearer THE_TOKEN");
   });
 });
+
+it("applies per-unit product discounts before allocating the hunt benefit by net price", () => {
+  const result = adaptBasket({
+    status: true,
+    data: {
+      products: [
+        { id: 1, count: 1, price: 696000, discount: 69600, toppings: [] },
+        { id: 2, count: 2, price: 849000, discount: 84900, toppings: [] },
+      ],
+      prices: [
+        { alias: "TOTAL_PRICE", value: 2394000 },
+        { alias: "DELIVERY_PRICE", value: 84000 },
+        { alias: "VAT_PRICE", value: 0 },
+        {
+          alias: "TOTAL_DISCOUNT_PRICE",
+          value: 670320,
+          details: [
+            { alias: "TOTAL_PRODUCT_DISCOUNT", value: 239400 },
+            { alias: "GEM_BENEFIT", value: 430920 },
+          ],
+        },
+      ],
+      total: 1807680,
+    },
+  });
+  if (result.kind !== "snapshot") throw new Error("expected snapshot");
+  expect(computeInvoice(result.snapshot)).toMatchObject({
+    lines: [
+      { itemDiscount: 69600, couponDiscount: 125280, payable: 501120 },
+      { itemDiscount: 169800, couponDiscount: 305640, payable: 1222560 },
+    ],
+    payableTotal: 1807680,
+    reconciled: true,
+  });
+});

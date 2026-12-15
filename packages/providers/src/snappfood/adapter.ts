@@ -64,7 +64,6 @@ export function adaptBasket(raw: unknown): AdaptResult {
   const delivery = priceOf("DELIVERY_PRICE")?.value ?? 0;
   const totalDiscount = priceOf("TOTAL_DISCOUNT_PRICE")?.value ?? 0;
   const productDiscount = detailOf("TOTAL_PRODUCT_DISCOUNT");
-  const couponDiscountDetail = detailOf("COUPON_DISCOUNT");
 
   // The real basket response carries per-product title, VAT and toppings; the
   // older "thin" shape carries none of that (just id/count/price + aggregates).
@@ -84,7 +83,8 @@ export function adaptBasket(raw: unknown): AdaptResult {
     lines = products.map((p, i) => {
       const toppings = p.toppings ?? [];
       let gross = p.count * p.price;
-      let discount = p.discount ?? 0;
+      // GET reports the product discount per unit, including on hunt baskets.
+      let discount = (p.discount ?? 0) * p.count;
       for (const t of toppings) {
         gross += t.count * (t.price ?? 0);
         discount += t.discount ?? 0;
@@ -98,7 +98,9 @@ export function adaptBasket(raw: unknown): AdaptResult {
         grossLineTotal: gross,
         itemDiscount: discount,
         vatRate: vatPercent / 100,
-        taxable: vatPercent > 0,
+        // GET omits per-line VAT. Keep these products eligible for weighted
+        // discounts and aggregate VAT even when no individual rate is known.
+        taxable: p.vat === undefined || vatPercent > 0,
         groupingKey: makeGroupingKey({
           productId: p.id,
           ...(p.title ? { title: p.title } : {}),
@@ -130,7 +132,7 @@ export function adaptBasket(raw: unknown): AdaptResult {
   } else {
     // Thin fallback: distribute TOTAL_PRICE across lines by listed base price so
     // line gross sums exactly to TOTAL_PRICE; discounts/VAT come from aggregates.
-    const weights = products.map((p) => Math.max(0, p.price));
+    const weights = products.map((p) => Math.max(0, p.price * p.count));
     const gross = allocate(totalPrice, weights);
     lines = products.map((p, i) => ({
       id: `sf-basket-${p.id}-${i}`,
@@ -148,7 +150,7 @@ export function adaptBasket(raw: unknown): AdaptResult {
     }));
     aggregates = {
       productDiscountTotal: productDiscount,
-      couponDiscountTotal: couponDiscountDetail,
+      couponDiscountTotal: Math.max(0, totalDiscount - productDiscount),
       vatTotal,
     };
   }
