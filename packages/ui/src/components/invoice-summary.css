@@ -1,0 +1,189 @@
+.sd-invoice .sd-invoice-paper {
+  border: 1px solid var(--sd-border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--sd-bg);
+  min-inline-size: 0;
+}
+
+.sd-invoice .sd-invoice-back {
+  margin-block-end: 8px;
+}
+
+.sd-invoice .sd-invoice-heading {
+  margin-block-end: 12px;
+}
+
+.sd-invoice .sd-invoice-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.sd-invoice .sd-invoice-heading bdi {
+  color: var(--sd-muted);
+  overflow-wrap: anywhere;
+}
+
+.sd-invoice .sd-invoice-payable,
+.sd-invoice .sd-invoice-charge {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sd-invoice .sd-invoice-payable {
+  padding-block: 10px 12px;
+  border-block-start: 1px dashed var(--sd-border);
+  font-weight: 600;
+}
+
+.sd-invoice .sd-invoice-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-invoice .sd-invoice-amount > span {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sd-invoice .sd-invoice-total,
+.sd-invoice .sd-invoice-line-total {
+  color: var(--sd-good);
+  font-weight: 700;
+}
+
+.sd-invoice .sd-invoice-total {
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.sd-invoice .sd-invoice-primary {
+  width: 100%;
+  min-block-size: 42px;
+}
+
+.sd-invoice .sd-invoice-back,
+.sd-invoice .sd-invoice-primary,
+.sd-invoice .sd-invoice-history,
+.sd-invoice .sd-invoice-confirmed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sd-invoice .sd-invoice-confirmed {
+  color: var(--sd-good);
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.sd-invoice .sd-invoice-note {
+  margin: 8px 0 0;
+}
+
+.sd-invoice .sd-invoice-note p {
+  margin: 0;
+}
+
+.sd-invoice .sd-invoice-note dl {
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.sd-invoice .sd-invoice-items {
+  margin-block-start: 16px;
+}
+
+.sd-invoice .sd-invoice-items h3 {
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+
+.sd-invoice .sd-invoice-detail {
+  border-block-end: 1px solid var(--sd-border);
+}
+
+.sd-invoice .sd-invoice-detail:last-child {
+  border-block-end: 0;
+}
+
+.sd-invoice .sd-invoice-detail summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content 16px;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 42px;
+  padding-block: 7px;
+  border-radius: 4px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.sd-invoice .sd-invoice-detail summary::-webkit-details-marker {
+  display: none;
+}
+
+.sd-invoice .sd-invoice-detail summary:hover {
+  background: var(--sd-page);
+}
+
+.sd-invoice .sd-invoice-detail summary > svg {
+  color: var(--sd-muted);
+}
+
+.sd-invoice .sd-invoice-detail[open] summary > svg {
+  rotate: 180deg;
+}
+
+.sd-invoice .sd-invoice-item {
+  display: grid;
+  gap: 1px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.sd-invoice .sd-invoice-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  color: var(--sd-muted);
+  font-size: 12px;
+}
+
+.sd-invoice .sd-invoice-estimate {
+  color: var(--sd-warn);
+}
+
+.sd-invoice .sd-invoice-shared {
+  border-block-start: 1px dashed var(--sd-border);
+  margin-block-start: 5px;
+  padding-block-start: 3px;
+}
+
+.sd-invoice .sd-invoice-costs {
+  margin: 0 0 8px;
+  font-size: 12px;
+  padding-inline-end: 24px;
+}
+
+.sd-invoice .sd-invoice-charge dt {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.sd-invoice .sd-invoice-charge dd {
+  margin: 0;
+}
+
+.sd-invoice .sd-invoice-history {
+  margin: 8px auto 0;
+  display: flex;
+}

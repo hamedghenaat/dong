@@ -10,6 +10,8 @@ import {
   SplitEditor,
   ReorderList,
   Header,
+  HeaderAction,
+  Icon,
   fa,
 } from "@snappdong/ui";
 import { usePopupStore } from "./state.js";
@@ -40,17 +42,17 @@ export function App() {
     };
   }, []);
 
-  const screen = renderScreen(s);
-  return (
-    <>
-      {!isPoppedOut() && (
-        <button className="sd-popout" onClick={popOut} title={fa.popOut} aria-label={fa.popOut}>
-          ⧉
-        </button>
-      )}
-      {screen}
-    </>
+  const headerAction = isPoppedOut() ? null : (
+    <button
+      className="sd-popout"
+      onClick={() => void popOut()}
+      title={fa.popOut}
+      aria-label={fa.popOut}
+    >
+      <Icon name="popout" size={17} />
+    </button>
   );
+  return <HeaderAction.Provider value={headerAction}>{renderScreen(s)}</HeaderAction.Provider>;
 }
 
 function renderScreen(s: ReturnType<typeof usePopupStore.getState>): ReactNode {
@@ -173,10 +175,10 @@ function isPoppedOut(): boolean {
 }
 
 /** Open the popup in its own window so it stays open (and live-updates) on blur. */
-function popOut(): void {
+async function popOut(): Promise<void> {
   try {
     const url = chrome.runtime.getURL("src/popup/index.html?popout=1");
-    void chrome.windows.create({ url, type: "popup", width: 480, height: 720 });
+    await chrome.windows.create({ url, type: "popup", width: 480, height: 720 });
     window.close();
   } catch {
     /* ignore */

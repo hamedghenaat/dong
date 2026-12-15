@@ -256,7 +256,13 @@ export const usePopupStore = create<PopupState>((set, get) => ({
         });
         break;
       case "empty":
-        set({ status: "no-active-order", reorders: [], reorderHasMore: false });
+        set({
+          status: "reorder-list",
+          reorders: [],
+          reorderPage: 0,
+          reorderHasMore: false,
+          reorderLoadingMore: false,
+        });
         break;
       case "not-authenticated":
         set({ status: "not-authenticated" });

@@ -1,0 +1,162 @@
+.sd-settings .sd-settings-title {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+
+.sd-settings .sd-settings-sheet {
+  border: 1px solid var(--sd-border);
+  border-radius: 12px;
+  background: var(--sd-bg);
+}
+
+.sd-settings .sd-settings-sheet > section {
+  padding: 16px;
+}
+
+.sd-settings .sd-settings-sheet > section + section {
+  border-block-start: 1px solid var(--sd-border);
+}
+
+.sd-settings h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.sd-settings .sd-settings-icon-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sd-settings .sd-settings-icon-heading svg {
+  flex: none;
+  color: var(--sd-good);
+}
+
+.sd-settings .sd-settings-copy {
+  margin: 0;
+  color: var(--sd-muted);
+  overflow-wrap: anywhere;
+}
+
+.sd-settings .sd-settings-copy + .sd-settings-copy {
+  margin-block-start: 6px;
+}
+
+.sd-settings .sd-settings-modes {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.sd-settings .sd-settings-mode {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--sd-border);
+  border-radius: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.sd-settings .sd-settings-mode:hover {
+  background: var(--sd-page);
+}
+
+.sd-settings .sd-settings-mode:has(input:checked) {
+  border-color: var(--sd-good);
+  background: var(--sd-page);
+}
+
+.sd-settings .sd-settings-mode:has(input:focus-visible) {
+  outline: 2px solid var(--sd-accent);
+  outline-offset: 2px;
+}
+
+.sd-settings .sd-settings-mode:has(input:disabled) {
+  cursor: wait;
+}
+
+.sd-settings .sd-settings-mode input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--sd-good);
+  cursor: inherit;
+}
+
+.sd-settings .sd-settings-mode-detail {
+  display: block;
+  color: var(--sd-muted);
+  font-size: 12px;
+}
+
+.sd-settings .sd-settings-clear {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: fit-content;
+  gap: 8px;
+  margin-block-start: 12px;
+  color: var(--sd-accent);
+}
+
+.sd-settings .sd-settings-clear svg {
+  flex: none;
+}
+
+.sd-settings .sd-settings-clear-confirm {
+  border: 1px solid var(--sd-border);
+  background: var(--sd-page);
+  border-radius: 10px;
+  padding: 12px;
+  margin-block-start: 12px;
+}
+
+.sd-settings .sd-settings-clear-confirm h4 {
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+
+.sd-settings .sd-settings-clear-confirm p {
+  margin: 0;
+  color: var(--sd-muted);
+}
+
+.sd-settings .sd-settings-clear-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.sd-settings .sd-settings-clear-actions .sd-btn {
+  flex: 1 1 96px;
+  width: auto;
+}
+
+.sd-settings .sd-settings-clear-actions .sd-btn[aria-disabled="true"] {
+  cursor: wait;
+  opacity: 0.75;
+}
+
+.sd-settings .sd-settings-feedback:not(:empty) {
+  margin-block-start: 8px;
+}
+
+.sd-settings .sd-settings-feedback .sd-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.sd-settings .sd-settings-feedback .sd-note svg {
+  flex: none;
+}

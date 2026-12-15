@@ -1,191 +1,163 @@
-/* Dangi Dong popup styles — RTL, Farsi-first, compact for a 360px popup.
-   Palette: watermelon — #bb5050 flesh, #d99ca0 rose, #edefe5 cream,
-   #9ab77d light green, #5e795b deep green. */
+@font-face {
+  font-family: Vazirmatn;
+  src: url("./fonts/Vazirmatn.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
 
 :root {
-  --sd-bg: #ffffff;
-  --sd-page: #edefe5; /* cream */
-  --sd-fg: #2c322b;
-  --sd-muted: #5f6b59;
-  --sd-border: #e1e3d6;
-  --sd-accent: #a13e43; /* watermelon flesh */
-  --sd-accent-weak: #f1e2e3; /* pale rose */
-  --sd-good: #465f42; /* deep green */
-  --sd-warn: #805600;
-  --sd-radius: 12px;
-  --sd-pad: 12px;
+  --sd-bg: #fff;
+  --sd-page: #f8f8f3;
+  --sd-fg: #18372f;
+  --sd-muted: #51665e;
+  --sd-border: #dce5df;
+  --sd-accent: #b52b48;
+  --sd-accent-hover: #9c223c;
+  --sd-accent-weak: #f8e9eb;
+  --sd-good: #126148;
+  --sd-good-weak: #eaf3ed;
+  --sd-warn: #78520a;
+  --sd-warn-weak: #fff2d6;
+  --sd-pad: 16px;
+  scrollbar-color: #7a9385 var(--sd-page);
+  scrollbar-width: thin;
 }
 
 * {
   box-sizing: border-box;
-  /* Hide scrollbars everywhere (content still scrolls). */
-  scrollbar-width: none;
 }
 
-*::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
+::selection {
+  color: var(--sd-fg);
+  background: #d7ecdf;
 }
 
-body,
-.sd-root {
+body {
   margin: 0;
-  direction: rtl;
-  font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
   color: var(--sd-fg);
   background: var(--sd-page);
-  font-size: 13px;
-  line-height: 1.7;
+  direction: rtl;
+  font:
+    14px / 1.65 Vazirmatn,
+    "Segoe UI",
+    Tahoma,
+    "Noto Sans Arabic",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.45;
+}
+
+h2 {
+  font-size: 17px;
+}
+
+h3 {
+  font-size: 14px;
+}
+
+button,
+input,
+select {
+  color: inherit;
+  font: inherit;
+}
+
+a {
+  color: var(--sd-good);
+  text-underline-offset: 3px;
+}
+
+:where(button, a, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--sd-good);
+  outline-offset: 2px;
 }
 
 .sd-root {
   width: 360px;
-  min-height: 220px;
-  padding: var(--sd-pad);
+  max-width: 100%;
+  min-width: 0;
+  padding: 12px var(--sd-pad) var(--sd-pad);
 }
 
-/* Popped-out standalone window: center the UI like a webpage. */
-html.dd-popout,
 html.dd-popout body {
   min-height: 100vh;
-  background: var(--sd-page);
-}
-
-html.dd-popout body {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 20px 12px;
-}
-
-html.dd-popout .sd-root {
-  width: 420px;
-  max-width: 100%;
-  min-height: auto;
-  margin: 0 auto;
-  padding: 18px;
-  background: var(--sd-bg);
-  border: 1px solid var(--sd-border);
-  border-radius: 16px;
-  box-shadow: 0 8px 30px rgba(46, 50, 43, 0.1);
-}
-
-.sd-options {
-  width: min(100%, 440px);
-  margin: 0 auto;
-}
-
-.sd-invoice .sd-row {
-  padding: 2px 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.sd-line-title {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.sd-invoice .sd-line-title + span {
-  white-space: nowrap;
+  padding-block: 20px;
 }
 
 html.dd-popout #root {
-  min-width: 0;
+  width: min(100%, 460px);
+  margin-inline: auto;
+}
+
+html.dd-popout .sd-root {
+  width: 100%;
+}
+
+.sd-options {
+  width: min(100%, 520px);
+  margin-inline: auto;
+  padding-block: 24px;
 }
 
 .sd-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.sd-header h1 {
-  font-size: 14px;
-  margin: 0;
-}
-
-.sd-options h1 {
-  font-size: 14px;
-}
-
-.sd-header .sd-tag {
-  font-size: 12px;
-  color: var(--sd-muted);
-}
-
-.sd-card {
-  border: 1px solid var(--sd-border);
-  border-radius: var(--sd-radius);
-  padding: var(--sd-pad);
-  margin-bottom: 10px;
-  background: var(--sd-bg);
-}
-
-.sd-card.sd-sticky-actions {
-  position: sticky;
-  bottom: 0;
-  margin-bottom: 0;
-  border-color: #b6c4a8;
-  box-shadow: 0 -4px 10px rgba(46, 50, 43, 0.06);
-}
-
-.sd-row {
-  display: flex;
   justify-content: space-between;
+  min-height: 45px;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--sd-border);
+}
+
+.sd-brand {
+  display: flex;
   align-items: center;
+  min-width: 0;
   gap: 8px;
-  padding: 4px 0;
 }
 
-.sd-line {
-  border-bottom: 1px dashed var(--sd-border);
-  padding: 8px 0;
-}
-
-.sd-line:last-child {
-  border-bottom: none;
-}
-
-.sd-line-title {
-  font-weight: 600;
-}
-
-/* Reorder picker rows: full-width tappable cards. */
-.sd-reorder-item {
+.sd-brand svg,
+.sd-icon {
   display: block;
-  width: 100%;
-  text-align: inherit;
-  appearance: none;
-  border: none;
-  background: transparent;
-  border-bottom: 1px dashed var(--sd-border);
-  padding: 10px 0;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
+  flex: 0 0 auto;
 }
 
-.sd-reorder-item:last-child {
-  border-bottom: none;
+.sd-brand h1 {
+  font-size: 15px;
+  font-weight: 800;
 }
 
-.sd-reorder-item:hover {
-  background: var(--sd-border);
+.sd-popout {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--sd-border);
   border-radius: 8px;
+  background: var(--sd-bg);
+  color: var(--sd-good);
+  cursor: pointer;
 }
 
-/* Scrollable container for the infinite reorder list. */
-.sd-reorder-scroll {
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-.sd-reorder-foot {
-  text-align: center;
-  padding: 8px 0 2px;
-  min-height: 14px;
+.sd-popout:hover {
+  background: var(--sd-good-weak);
+  border-color: #a4c4b4;
 }
 
 .sd-muted {
@@ -193,163 +165,200 @@ html.dd-popout #root {
   font-size: 12px;
 }
 
-.sd-final {
-  font-weight: 700;
-  color: var(--sd-accent);
-}
-
-.sd-total {
-  font-size: 15px;
-  font-weight: 800;
-}
-
 .sd-btn {
-  appearance: none;
-  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
   background: var(--sd-accent);
   color: #fff;
-  border-radius: 10px;
-  padding: 9px 12px;
   font: inherit;
-  font-weight: 600;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
-  width: 100%;
 }
 
-.sd-btn:focus-visible {
-  outline: 2px solid var(--sd-accent);
-  outline-offset: 2px;
+.sd-btn:hover:not(:disabled) {
+  background: var(--sd-accent-hover);
 }
 
 .sd-btn.secondary {
-  background: var(--sd-accent-weak);
-  color: var(--sd-accent);
+  border-color: #b9d1c5;
+  background: var(--sd-good-weak);
+  color: var(--sd-good);
 }
 
 .sd-btn.ghost {
+  border-color: var(--sd-border);
+  background: transparent;
+  color: var(--sd-good);
+}
+
+.sd-btn.secondary:hover:not(:disabled),
+.sd-btn.ghost:hover:not(:disabled),
+.sd-btn.quiet:hover:not(:disabled) {
+  background: #dfece4;
+}
+
+.sd-btn.quiet {
+  border-color: transparent;
   background: transparent;
   color: var(--sd-muted);
-  border: 1px solid var(--sd-border);
 }
 
 .sd-btn.small {
   width: auto;
-  padding: 0 12px;
-  height: 34px;
+  min-height: 34px;
+  padding: 4px 10px;
   font-size: 12px;
 }
 
-/* Green "split the invoice" call-to-action (watermelon rind). */
-.sd-btn.split {
-  background: #9ab77d;
-  color: #2c322b;
+.sd-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .sd-input {
-  font: inherit;
-  padding: 0 9px;
-  height: 34px;
-  border: 1px solid var(--sd-border);
-  border-radius: 8px;
   width: 100%;
-}
-
-/* Add-person row: name input ~65%, button ~35%. */
-.sd-addrow .sd-input {
   min-width: 0;
-  flex: 65 1 0;
-  width: auto;
-}
-
-.sd-addrow .sd-btn.small {
-  flex: 35 1 0;
-  width: auto;
-}
-
-/* Pop-out (open in its own window) button, fixed in the top-left corner. */
-.sd-popout {
-  position: fixed;
-  top: 8px;
-  left: 8px;
-  right: auto;
-  z-index: 10;
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--sd-border);
-  background: var(--sd-bg);
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid #83988b;
   border-radius: 8px;
-  cursor: pointer;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--sd-muted);
+  background: var(--sd-bg);
+  caret-color: var(--sd-good);
 }
 
-.sd-pill-group {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+.sd-input::placeholder {
+  color: var(--sd-muted);
+  opacity: 1;
 }
 
 .sd-pill {
+  min-height: 32px;
+  padding: 4px 10px;
   border: 1px solid var(--sd-border);
   border-radius: 999px;
-  padding: 4px 10px;
+  background: var(--sd-bg);
+  color: var(--sd-fg);
+  font: inherit;
   font-size: 12px;
-  cursor: pointer;
-  background: #fff;
 }
 
-.sd-pill:focus-visible {
-  outline: 2px solid var(--sd-accent);
-  outline-offset: 1px;
+button.sd-pill {
+  cursor: pointer;
+}
+
+button.sd-pill:hover {
+  border-color: #a4c4b4;
 }
 
 .sd-pill.active {
-  background: var(--sd-accent);
-  color: #fff;
-  border-color: var(--sd-accent);
-}
-
-.sd-state {
-  text-align: center;
-  padding: 18px 8px;
-}
-
-.sd-state h2 {
-  font-size: 14px;
-  margin: 6px 0;
-}
-
-.sd-state p {
-  color: var(--sd-muted);
-  margin: 0 0 12px;
+  border-color: var(--sd-good);
+  background: var(--sd-good-weak);
+  color: var(--sd-good);
+  font-weight: 700;
 }
 
 .sd-note {
-  font-size: 12px;
+  padding: 8px 10px;
+  margin: 8px 0;
   border-radius: 8px;
-  padding: 7px 9px;
-  margin: 6px 0;
+  font-size: 12px;
 }
 
 .sd-note.warn {
-  background: #fff8e6;
+  background: var(--sd-warn-weak);
   color: var(--sd-warn);
 }
 
 .sd-note.good {
-  background: #eaf0e2;
+  background: var(--sd-good-weak);
   color: var(--sd-good);
 }
 
+.sd-state {
+  padding: 24px 12px 12px;
+  text-align: center;
+}
+
+.sd-state.empty {
+  padding-top: 12px;
+}
+
+.sd-state h2 {
+  margin: 0 0 6px;
+  text-wrap: balance;
+}
+
+.sd-state p {
+  max-width: 26rem;
+  margin: 0 auto;
+  color: var(--sd-muted);
+  text-wrap: pretty;
+}
+
+.sd-state-actions {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(100%, 320px);
+  margin: 20px auto 0;
+}
+
+.sd-state-symbol {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  border: 1px solid #cfe2d7;
+  border-radius: 18px;
+  background: var(--sd-good-weak);
+  color: var(--sd-good);
+}
+
+.sd-state-symbol.error {
+  border-color: #eecad1;
+  background: var(--sd-accent-weak);
+  color: var(--sd-accent);
+}
+
+.sd-basket-illustration {
+  display: block;
+  width: min(100%, 232px);
+  height: auto;
+  margin: 0 auto 12px;
+}
+
+.sd-diagnostic {
+  margin-top: 14px;
+  color: var(--sd-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.sd-diagnostic summary {
+  width: fit-content;
+  margin-inline: auto;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
 .sd-spinner {
-  width: 22px;
-  height: 22px;
-  border: 3px solid var(--sd-border);
-  border-top-color: var(--sd-accent);
+  width: 26px;
+  height: 26px;
+  margin: 0 auto 12px;
+  border: 2px solid #cfe2d7;
+  border-top-color: var(--sd-good);
   border-radius: 50%;
-  margin: 0 auto 10px;
-  animation: sd-spin 0.8s linear infinite;
+  animation: sd-spin 0.85s linear infinite;
 }
 
 @keyframes sd-spin {
@@ -358,29 +367,8 @@ html.dd-popout #root {
   }
 }
 
-.sd-qty {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sd-stepper {
-  border: 1px solid var(--sd-border);
-  background: #fff;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  cursor: pointer;
-  font: inherit;
-  line-height: 1;
-}
-
-.sd-stepper:focus-visible {
-  outline: 2px solid var(--sd-accent);
-  outline-offset: 1px;
-}
-
-.sd-stepper:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+@media (prefers-reduced-motion: reduce) {
+  .sd-spinner {
+    animation: none;
+  }
 }

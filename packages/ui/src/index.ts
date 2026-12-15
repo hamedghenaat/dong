@@ -3,8 +3,10 @@
 
 export { fa, type Strings } from "./farsi/strings.js";
 export { formatToman, toFarsiDigits, formatQty } from "./formatters/money.js";
+export { Icon, type IconName } from "./components/Icon.js";
 export {
   Header,
+  HeaderAction,
   UnsupportedSite,
   PermissionRequired,
   NotAuthenticated,

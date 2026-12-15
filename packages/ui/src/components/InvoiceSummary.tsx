@@ -1,49 +1,97 @@
 import type { ComputedInvoice, LinePayable } from "@snappdong/core-application";
 import { fa } from "../farsi/strings.js";
-import { formatToman, toFarsiDigits } from "../formatters/money.js";
+import { formatQty, formatToman } from "../formatters/money.js";
+import { Icon } from "./Icon.js";
 import { Header } from "./StateScreens.js";
+import { getInvoiceStatus } from "./invoice-status.js";
+import "./invoice-summary.css";
+
+function Amount({ value, className }: { value: number; className?: string }) {
+  return (
+    <span className={`sd-invoice-amount ${className ?? ""}`}>
+      <bdi dir="ltr">{formatToman(value, false)}</bdi>
+      <span>{fa.unit}</span>
+    </span>
+  );
+}
+
+function Charge({ label, amount }: { label: string; amount: number }) {
+  return (
+    <div className="sd-invoice-charge">
+      <dt>{label}</dt>
+      <dd>
+        <Amount value={amount} />
+      </dd>
+    </div>
+  );
+}
 
 function LineRow({ line }: { line: LinePayable }) {
   const title = line.title ?? `${fa.summary.product} #${line.productId}`;
+  const unitPayable = line.count > 1 ? line.payable / line.count : line.payable;
+
   return (
-    <div className="sd-line">
-      <div className="sd-row">
-        <span className="sd-line-title">{title}</span>
-        <span className="sd-muted">
-          {fa.summary.quantity}: {toFarsiDigits(line.count)}
+    <details className="sd-invoice-detail">
+      <summary>
+        <span className="sd-invoice-item">
+          <strong>
+            <bdi>{title}</bdi>
+          </strong>
+          <span className="sd-invoice-item-meta">
+            <span>
+              {formatQty(line.count)} {fa.summary.quantityUnit}
+            </span>
+            {line.count > 1 && (
+              <span>
+                {Number.isInteger(unitPayable)
+                  ? fa.summary.unitPrice
+                  : fa.summary.estimatedUnitPrice}{" "}
+                <Amount value={Math.round(unitPayable)} />
+              </span>
+            )}
+            {line.approximate && (
+              <span className="sd-invoice-estimate">{fa.summary.estimated}</span>
+            )}
+          </span>
         </span>
+        <Amount value={line.payable} className="sd-invoice-line-total" />
+        <Icon name="down" size={16} />
+      </summary>
+      <dl className="sd-invoice-costs">
+        <Charge label={fa.summary.gross} amount={line.gross} />
+        {line.itemDiscount !== 0 && (
+          <Charge label={fa.summary.discount} amount={-line.itemDiscount} />
+        )}
+        {line.couponDiscount !== 0 && (
+          <Charge label={fa.summary.coupon} amount={-line.couponDiscount} />
+        )}
+        {line.vat !== 0 && <Charge label={fa.summary.vat} amount={line.vat} />}
+      </dl>
+    </details>
+  );
+}
+
+function InvoiceNotes({ computed }: { computed: ComputedInvoice }) {
+  const status = getInvoiceStatus(computed);
+  if (status.kind === "mismatch") {
+    return (
+      <div className="sd-note warn sd-invoice-note">
+        <p>{fa.summary.reconciledOff}</p>
+        <dl className="sd-invoice-costs">
+          <Charge label={fa.summary.serverTotal} amount={status.reportedTotal} />
+          <Charge label={fa.summary.difference} amount={Math.abs(computed.reconciliationDelta)} />
+        </dl>
       </div>
-      <div className="sd-row">
-        <span className="sd-muted">{fa.summary.gross}</span>
-        <span>{formatToman(line.gross)}</span>
-      </div>
-      {line.itemDiscount > 0 && (
-        <div className="sd-row">
-          <span className="sd-muted">{fa.summary.discount}</span>
-          <span>
-            <bdi dir="ltr">−{formatToman(line.itemDiscount, false)}</bdi> {fa.unit}
-          </span>
-        </div>
-      )}
-      {line.couponDiscount > 0 && (
-        <div className="sd-row">
-          <span className="sd-muted">{fa.summary.coupon}</span>
-          <span>
-            <bdi dir="ltr">−{formatToman(line.couponDiscount, false)}</bdi> {fa.unit}
-          </span>
-        </div>
-      )}
-      {line.vat > 0 && (
-        <div className="sd-row">
-          <span className="sd-muted">{fa.summary.vat}</span>
-          <span>{formatToman(line.vat)}</span>
-        </div>
-      )}
-      <div className="sd-row">
-        <span>{line.count > 1 ? fa.summary.lineTotal : fa.summary.finalPerItem}</span>
-        <span className="sd-final">{formatToman(line.payable)}</span>
-      </div>
-    </div>
+    );
+  }
+  if (status.kind === "estimated") {
+    return <p className="sd-note warn sd-invoice-note">{fa.summary.approximateNote}</p>;
+  }
+  return (
+    <p className="sd-invoice-confirmed">
+      <Icon name="check" size={16} />
+      {fa.summary.reconciledOk}
+    </p>
   );
 }
 
@@ -59,66 +107,65 @@ export function InvoiceSummary({
   /** When set, shows a back button (e.g. returning from a past/active-order view). */
   onBack?: () => void;
 }) {
-  const approximate = computed.lines.some((l) => l.approximate);
   return (
     <div className="sd-root sd-invoice">
       <Header />
       {onBack && (
-        <button className="sd-btn ghost small" onClick={onBack} style={{ marginBottom: 8 }}>
-          ← {fa.back}
+        <button type="button" className="sd-btn ghost small sd-invoice-back" onClick={onBack}>
+          <Icon name="back" size={16} />
+          {fa.back}
         </button>
       )}
-      <div className="sd-card">
-        <div className="sd-row">
-          <strong>{fa.summary.title}</strong>
-          <span className="sd-muted">{computed.vendor.name}</span>
-        </div>
-      </div>
 
-      <div className="sd-card">
-        {computed.lines.map((line) => (
-          <LineRow key={line.lineId} line={line} />
-        ))}
-      </div>
-
-      {computed.sharedCharges.length > 0 && (
-        <div className="sd-card">
-          <div className="sd-row">
-            <strong>{fa.summary.shared}</strong>
-            <strong>{formatToman(computed.sharedTotal)}</strong>
-          </div>
-          {computed.sharedCharges.map((c, i) => (
-            <div className="sd-row" key={i}>
-              <span className="sd-muted">{c.label}</span>
-              <span>{formatToman(c.amount)}</span>
-            </div>
-          ))}
+      <main className="sd-invoice-paper">
+        <div className="sd-invoice-heading">
+          <h2>{fa.summary.title}</h2>
+          {computed.vendor.name && <bdi>{computed.vendor.name}</bdi>}
         </div>
-      )}
 
-      <div className="sd-card sd-sticky-actions">
-        <div className="sd-row">
-          <span className="sd-total">{fa.summary.payableTotal}</span>
-          <span className="sd-total sd-final">{formatToman(computed.payableTotal)}</span>
+        <div className="sd-invoice-payable">
+          <span>{fa.summary.payableTotal}</span>
+          <Amount value={computed.payableTotal} className="sd-invoice-total" />
         </div>
-        {computed.reportedTotal !== undefined && (
-          <div className={`sd-note ${computed.reconciled ? "good" : "warn"}`}>
-            {computed.reconciled ? fa.summary.reconciledOk : fa.summary.reconciledOff}
-            {!computed.reconciled && (
-              <div className="sd-muted" style={{ marginTop: 4 }}>
-                {fa.summary.serverTotal}: {formatToman(computed.reportedTotal)} ·{" "}
-                {fa.summary.difference} {formatToman(Math.abs(computed.reconciliationDelta))}
-              </div>
-            )}
-          </div>
-        )}
-        {approximate && <div className="sd-note warn">{fa.summary.approximateNote}</div>}
-        <button className="sd-btn split" onClick={onStartSplit} style={{ marginTop: 8 }}>
+        <button type="button" className="sd-btn sd-invoice-primary" onClick={onStartSplit}>
+          <Icon name="split" size={18} />
           {fa.split.startSplit}
         </button>
-      </div>
+
+        <InvoiceNotes computed={computed} />
+
+        {computed.lines.length > 0 && (
+          <section className="sd-invoice-items">
+            <h3>{fa.summary.orderItems}</h3>
+            {computed.lines.map((line) => (
+              <LineRow key={line.lineId} line={line} />
+            ))}
+          </section>
+        )}
+
+        {computed.sharedCharges.length > 0 && (
+          <details className="sd-invoice-detail sd-invoice-shared">
+            <summary>
+              <strong>{fa.summary.shared}</strong>
+              <Amount value={computed.sharedTotal} className="sd-invoice-line-total" />
+              <Icon name="down" size={16} />
+            </summary>
+            <dl className="sd-invoice-costs">
+              {computed.sharedCharges.map((charge, i) => (
+                <Charge key={i} label={charge.label} amount={charge.amount} />
+              ))}
+            </dl>
+          </details>
+        )}
+      </main>
+
       {onShowReorders && (
-        <button className="sd-btn secondary" onClick={onShowReorders} style={{ marginTop: 8 }}>
+        <button
+          type="button"
+          className="sd-btn ghost small sd-invoice-history"
+          onClick={onShowReorders}
+        >
+          <Icon name="history" size={16} />
           {fa.states.showReorders}
         </button>
       )}
