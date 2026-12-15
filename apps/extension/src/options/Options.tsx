@@ -18,6 +18,7 @@ const MODES: { id: SharedAllocationMode; label: string }[] = [
 export function Options() {
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [cleared, setCleared] = useState(false);
+  const [confirmingClear, setConfirmingClear] = useState(false);
 
   useEffect(() => {
     void localData.getPreferences().then(setPrefs);
@@ -32,11 +33,12 @@ export function Options() {
     await localData.clearAll();
     await clearBackgroundCache();
     setCleared(true);
+    setConfirmingClear(false);
   };
 
   return (
-    <div className="sd-root" style={{ width: 420 }}>
-      <h1 style={{ fontSize: 16 }}>{fa.options.title}</h1>
+    <div className="sd-root sd-options">
+      <h1>{fa.options.title}</h1>
 
       <div className="sd-card">
         <strong>{fa.options.privacy}</strong>
@@ -53,6 +55,7 @@ export function Options() {
               key={m.id}
               className={`sd-pill ${prefs.sharedMode === m.id ? "active" : ""}`}
               onClick={() => update({ ...prefs, sharedMode: m.id })}
+              aria-pressed={prefs.sharedMode === m.id}
             >
               {m.label}
             </button>
@@ -61,9 +64,39 @@ export function Options() {
       </div>
 
       <div className="sd-card">
-        <button className="sd-btn ghost" onClick={() => void clearAll()}>
-          {fa.options.clearData}
-        </button>
+        {!confirmingClear ? (
+          <button
+            className="sd-btn ghost"
+            onClick={() => {
+              setCleared(false);
+              setConfirmingClear(true);
+            }}
+          >
+            {fa.options.clearData}
+          </button>
+        ) : (
+          <>
+            <p className="sd-muted" style={{ margin: "0 0 10px" }}>
+              {fa.options.clearConfirm}
+            </p>
+            <div className="sd-row">
+              <button
+                className="sd-btn secondary"
+                onClick={() => setConfirmingClear(false)}
+                style={{ flex: 1 }}
+              >
+                {fa.back}
+              </button>
+              <button
+                className="sd-btn"
+                onClick={() => void clearAll()}
+                style={{ flex: 1, marginInlineStart: 8 }}
+              >
+                {fa.options.clearData}
+              </button>
+            </div>
+          </>
+        )}
         {cleared && <div className="sd-note good">{fa.options.cleared}</div>}
       </div>
     </div>

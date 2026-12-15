@@ -6,12 +6,12 @@
   --sd-bg: #ffffff;
   --sd-page: #edefe5; /* cream */
   --sd-fg: #2c322b;
-  --sd-muted: #7a8473;
+  --sd-muted: #5f6b59;
   --sd-border: #e1e3d6;
-  --sd-accent: #bb5050; /* watermelon flesh */
+  --sd-accent: #a13e43; /* watermelon flesh */
   --sd-accent-weak: #f1e2e3; /* pale rose */
-  --sd-good: #5e795b; /* deep green */
-  --sd-warn: #b8860b;
+  --sd-good: #465f42; /* deep green */
+  --sd-warn: #805600;
   --sd-radius: 12px;
   --sd-pad: 12px;
 }
@@ -71,6 +71,29 @@ html.dd-popout .sd-root {
   box-shadow: 0 8px 30px rgba(46, 50, 43, 0.1);
 }
 
+.sd-options {
+  width: min(100%, 440px);
+  margin: 0 auto;
+}
+
+.sd-invoice .sd-row {
+  padding: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-line-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sd-invoice .sd-line-title + span {
+  white-space: nowrap;
+}
+
+html.dd-popout #root {
+  min-width: 0;
+}
+
 .sd-header {
   display: flex;
   align-items: center;
@@ -79,12 +102,16 @@ html.dd-popout .sd-root {
 }
 
 .sd-header h1 {
-  font-size: 15px;
+  font-size: 14px;
   margin: 0;
 }
 
+.sd-options h1 {
+  font-size: 14px;
+}
+
 .sd-header .sd-tag {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--sd-muted);
 }
 
@@ -94,6 +121,14 @@ html.dd-popout .sd-root {
   padding: var(--sd-pad);
   margin-bottom: 10px;
   background: var(--sd-bg);
+}
+
+.sd-card.sd-sticky-actions {
+  position: sticky;
+  bottom: 0;
+  margin-bottom: 0;
+  border-color: #b6c4a8;
+  box-shadow: 0 -4px 10px rgba(46, 50, 43, 0.06);
 }
 
 .sd-row {
@@ -155,7 +190,7 @@ html.dd-popout .sd-root {
 
 .sd-muted {
   color: var(--sd-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .sd-final {
@@ -179,6 +214,11 @@ html.dd-popout .sd-root {
   font-weight: 600;
   cursor: pointer;
   width: 100%;
+}
+
+.sd-btn:focus-visible {
+  outline: 2px solid var(--sd-accent);
+  outline-offset: 2px;
 }
 
 .sd-btn.secondary {
@@ -216,6 +256,7 @@ html.dd-popout .sd-root {
 
 /* Add-person row: name input ~65%, button ~35%. */
 .sd-addrow .sd-input {
+  min-width: 0;
   flex: 65 1 0;
   width: auto;
 }
@@ -258,6 +299,11 @@ html.dd-popout .sd-root {
   background: #fff;
 }
 
+.sd-pill:focus-visible {
+  outline: 2px solid var(--sd-accent);
+  outline-offset: 1px;
+}
+
 .sd-pill.active {
   background: var(--sd-accent);
   color: #fff;
@@ -280,7 +326,7 @@ html.dd-popout .sd-root {
 }
 
 .sd-note {
-  font-size: 11px;
+  font-size: 12px;
   border-radius: 8px;
   padding: 7px 9px;
   margin: 6px 0;
@@ -321,10 +367,20 @@ html.dd-popout .sd-root {
 .sd-stepper {
   border: 1px solid var(--sd-border);
   background: #fff;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   border-radius: 6px;
   cursor: pointer;
   font: inherit;
   line-height: 1;
+}
+
+.sd-stepper:focus-visible {
+  outline: 2px solid var(--sd-accent);
+  outline-offset: 1px;
+}
+
+.sd-stepper:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

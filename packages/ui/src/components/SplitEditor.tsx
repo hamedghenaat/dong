@@ -67,9 +67,9 @@ export function SplitEditor(props: SplitEditorProps) {
               {p.name}
               <button
                 className="sd-stepper"
-                style={{ marginInlineStart: 6, width: 18, height: 18 }}
+                style={{ marginInlineStart: 6 }}
                 onClick={() => props.onRemovePerson(p.id)}
-                aria-label={fa.split.remove}
+                aria-label={`${fa.split.remove} ${p.name}`}
               >
                 ×
               </button>
@@ -80,6 +80,7 @@ export function SplitEditor(props: SplitEditorProps) {
           <input
             className="sd-input"
             value={name}
+            aria-label={fa.split.personNamePlaceholder}
             placeholder={fa.split.personNamePlaceholder}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addPerson()}
@@ -102,6 +103,7 @@ export function SplitEditor(props: SplitEditorProps) {
                 key={m.id}
                 className={`sd-pill ${sharedMode === m.id ? "active" : ""}`}
                 onClick={() => props.onSharedModeChange(m.id)}
+                aria-pressed={sharedMode === m.id}
               >
                 {m.label}
               </button>
@@ -109,6 +111,9 @@ export function SplitEditor(props: SplitEditorProps) {
           </div>
           <p className="sd-muted" style={{ margin: "6px 0 0" }}>
             {fa.split.sharedModeHint}
+            {computed.sharedCharges.length > 0 && (
+              <> ({computed.sharedCharges.map((c) => c.label).join("، ")})</>
+            )}
           </p>
         </div>
       )}
@@ -157,6 +162,7 @@ export function SplitEditor(props: SplitEditorProps) {
                             props.onSetShare(line.lineId, p.id, Math.max(0, Math.ceil(q) - 1))
                           }
                           disabled={q === 0}
+                          aria-label={`کاهش سهم ${p.name} از ${title}`}
                         >
                           −
                         </button>
@@ -165,6 +171,7 @@ export function SplitEditor(props: SplitEditorProps) {
                           className="sd-stepper"
                           onClick={() => props.onSetShare(line.lineId, p.id, Math.floor(q) + 1)}
                           disabled={!canInc}
+                          aria-label={`افزایش سهم ${p.name} از ${title}`}
                         >
                           +
                         </button>
@@ -180,6 +187,12 @@ export function SplitEditor(props: SplitEditorProps) {
 
       <div className="sd-card">
         <strong>{fa.split.perPerson}</strong>
+        {result.unassignedPayable > 0 && (
+          <div className="sd-row sd-note warn">
+            <span>{fa.split.unassigned}</span>
+            <span>{formatToman(result.unassignedPayable)}</span>
+          </div>
+        )}
         {result.people.map((b) => (
           <div className="sd-line" key={b.personId}>
             <div className="sd-row">
@@ -190,18 +203,14 @@ export function SplitEditor(props: SplitEditorProps) {
               <span className="sd-muted">{fa.split.items}</span>
               <span className="sd-muted">{formatToman(b.itemsPayable)}</span>
             </div>
-            <div className="sd-row">
-              <span className="sd-muted">{fa.summary.shared}</span>
-              <span className="sd-muted">{formatToman(b.sharedPayable)}</span>
-            </div>
+            {b.sharedPayable > 0 && (
+              <div className="sd-row">
+                <span className="sd-muted">{fa.summary.shared}</span>
+                <span className="sd-muted">{formatToman(b.sharedPayable)}</span>
+              </div>
+            )}
           </div>
         ))}
-        {result.unassignedPayable > 0 && (
-          <div className="sd-row">
-            <span className="sd-muted">{fa.split.unassigned}</span>
-            <span className="sd-muted">{formatToman(result.unassignedPayable)}</span>
-          </div>
-        )}
         <div className="sd-row">
           <span className="sd-total">{fa.split.total}</span>
           <span className="sd-total">{formatToman(result.grandTotal)}</span>

@@ -5,7 +5,6 @@ import { Header } from "./StateScreens.js";
 
 function LineRow({ line }: { line: LinePayable }) {
   const title = line.title ?? `${fa.summary.product} #${line.productId}`;
-  const hasDiscount = line.itemDiscount > 0 || line.couponDiscount > 0;
   return (
     <div className="sd-line">
       <div className="sd-row">
@@ -18,10 +17,20 @@ function LineRow({ line }: { line: LinePayable }) {
         <span className="sd-muted">{fa.summary.gross}</span>
         <span>{formatToman(line.gross)}</span>
       </div>
-      {hasDiscount && (
+      {line.itemDiscount > 0 && (
         <div className="sd-row">
           <span className="sd-muted">{fa.summary.discount}</span>
-          <span>−{formatToman(line.itemDiscount + line.couponDiscount, false)}</span>
+          <span>
+            <bdi dir="ltr">−{formatToman(line.itemDiscount, false)}</bdi> {fa.unit}
+          </span>
+        </div>
+      )}
+      {line.couponDiscount > 0 && (
+        <div className="sd-row">
+          <span className="sd-muted">{fa.summary.coupon}</span>
+          <span>
+            <bdi dir="ltr">−{formatToman(line.couponDiscount, false)}</bdi> {fa.unit}
+          </span>
         </div>
       )}
       {line.vat > 0 && (
@@ -31,7 +40,7 @@ function LineRow({ line }: { line: LinePayable }) {
         </div>
       )}
       <div className="sd-row">
-        <span>{fa.summary.finalPerItem}</span>
+        <span>{line.count > 1 ? fa.summary.lineTotal : fa.summary.finalPerItem}</span>
         <span className="sd-final">{formatToman(line.payable)}</span>
       </div>
     </div>
@@ -52,7 +61,7 @@ export function InvoiceSummary({
 }) {
   const approximate = computed.lines.some((l) => l.approximate);
   return (
-    <div className="sd-root">
+    <div className="sd-root sd-invoice">
       <Header />
       {onBack && (
         <button className="sd-btn ghost small" onClick={onBack} style={{ marginBottom: 8 }}>
@@ -64,9 +73,6 @@ export function InvoiceSummary({
           <strong>{fa.summary.title}</strong>
           <span className="sd-muted">{computed.vendor.name}</span>
         </div>
-        <p className="sd-muted" style={{ margin: "4px 0 0" }}>
-          {fa.summary.perItem}
-        </p>
       </div>
 
       <div className="sd-card">
@@ -79,6 +85,7 @@ export function InvoiceSummary({
         <div className="sd-card">
           <div className="sd-row">
             <strong>{fa.summary.shared}</strong>
+            <strong>{formatToman(computed.sharedTotal)}</strong>
           </div>
           {computed.sharedCharges.map((c, i) => (
             <div className="sd-row" key={i}>
@@ -89,24 +96,27 @@ export function InvoiceSummary({
         </div>
       )}
 
-      <div className="sd-card">
+      <div className="sd-card sd-sticky-actions">
         <div className="sd-row">
           <span className="sd-total">{fa.summary.payableTotal}</span>
           <span className="sd-total sd-final">{formatToman(computed.payableTotal)}</span>
         </div>
         {computed.reportedTotal !== undefined && (
           <div className={`sd-note ${computed.reconciled ? "good" : "warn"}`}>
-            {computed.reconciled
-              ? fa.summary.reconciledOk
-              : `${fa.summary.reconciledOff} (${formatToman(Math.abs(computed.reconciliationDelta))})`}
+            {computed.reconciled ? fa.summary.reconciledOk : fa.summary.reconciledOff}
+            {!computed.reconciled && (
+              <div className="sd-muted" style={{ marginTop: 4 }}>
+                {fa.summary.serverTotal}: {formatToman(computed.reportedTotal)} ·{" "}
+                {fa.summary.difference} {formatToman(Math.abs(computed.reconciliationDelta))}
+              </div>
+            )}
           </div>
         )}
         {approximate && <div className="sd-note warn">{fa.summary.approximateNote}</div>}
+        <button className="sd-btn split" onClick={onStartSplit} style={{ marginTop: 8 }}>
+          {fa.split.startSplit}
+        </button>
       </div>
-
-      <button className="sd-btn split" onClick={onStartSplit}>
-        {fa.split.startSplit}
-      </button>
       {onShowReorders && (
         <button className="sd-btn secondary" onClick={onShowReorders} style={{ marginTop: 8 }}>
           {fa.states.showReorders}
