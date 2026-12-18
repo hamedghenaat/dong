@@ -125,6 +125,48 @@
   font-weight: 700;
 }
 
+.sd-split-editor .sd-split-person-row:has(> [aria-expanded]) {
+  grid-template-columns: minmax(0, 1fr) auto 32px 32px;
+}
+
+.sd-split-editor .sd-split-share {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--sd-border);
+  border-radius: 8px;
+  background: var(--sd-page);
+}
+
+.sd-split-editor .sd-split-share textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+
+.sd-split-editor .sd-split-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sd-split-editor .sd-split-share-actions a {
+  text-decoration: none;
+}
+
+.sd-split-editor .sd-split-share p,
+.sd-split-editor .sd-split-share [role="status"] {
+  color: var(--sd-muted);
+  font-size: 12px;
+}
+
+.sd-split-editor .sd-split-share [role="status"]:empty {
+  display: none;
+}
+
 .sd-split-editor .sd-split-money {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

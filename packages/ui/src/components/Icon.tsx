@@ -24,6 +24,7 @@ const glyphs = {
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  share: <path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2" />,
   users: (
     <>
       <circle cx="9" cy="8" r="3" />

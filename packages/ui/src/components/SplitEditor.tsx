@@ -10,6 +10,7 @@ import type {
 import { fa } from "../farsi/strings.js";
 import { formatToman, formatQty } from "../formatters/money.js";
 import { Icon } from "./Icon.js";
+import { SharePerson } from "./SharePerson.js";
 import { Header } from "./StateScreens.js";
 import { getInvoiceStatus } from "./invoice-status.js";
 import "./split-editor.css";
@@ -192,6 +193,10 @@ function SplitTotals({
   hasRemainingItems: boolean;
   onRemovePerson: SplitEditorProps["onRemovePerson"];
 }) {
+  const [shareId, setShareId] = useState<string>();
+  const sharePanelId = useId();
+  const complete = result.reconciled && result.unassignedPayable === 0 && !hasRemainingItems;
+
   return (
     <section className="sd-split-section">
       <h3>{fa.split.perPerson}</h3>
@@ -223,22 +228,42 @@ function SplitTotals({
       {result.people.length > 0 && (
         <>
           <ul className="sd-split-people">
-            {result.people.map((person) => (
-              <li className="sd-split-person-row" key={person.personId}>
-                <bdi className="sd-split-person-name">{person.name}</bdi>
-                <bdi dir="rtl" className="sd-split-money sd-split-person-total">
-                  {formatToman(person.total)}
-                </bdi>
-                <button
-                  type="button"
-                  className="sd-split-icon-button"
-                  onClick={() => onRemovePerson(person.personId)}
-                  aria-label={`${fa.split.remove} ${person.name}`}
-                >
-                  <Icon name="close" />
-                </button>
-              </li>
-            ))}
+            {result.people.map((person) => {
+              const shareOpen = complete && shareId === person.personId;
+              const shareLabel = fa.split.sharePerson(person.name);
+              return (
+                <li className="sd-split-person-row" key={person.personId}>
+                  <bdi className="sd-split-person-name">{person.name}</bdi>
+                  <bdi dir="rtl" className="sd-split-money sd-split-person-total">
+                    {formatToman(person.total)}
+                  </bdi>
+                  {complete && (
+                    <button
+                      type="button"
+                      className="sd-split-icon-button"
+                      onClick={() => setShareId(shareOpen ? undefined : person.personId)}
+                      aria-expanded={shareOpen}
+                      aria-controls={shareOpen ? sharePanelId : undefined}
+                      aria-label={shareLabel}
+                      title={shareLabel}
+                    >
+                      <Icon name="share" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="sd-split-icon-button"
+                    onClick={() => onRemovePerson(person.personId)}
+                    aria-label={`${fa.split.remove} ${person.name}`}
+                  >
+                    <Icon name="close" />
+                  </button>
+                  {shareOpen && (
+                    <SharePerson id={sharePanelId} person={person} invoiceStatus={invoiceStatus} />
+                  )}
+                </li>
+              );
+            })}
           </ul>
           <div className="sd-split-order-total">
             <span>{fa.split.orderTotal}</span>
