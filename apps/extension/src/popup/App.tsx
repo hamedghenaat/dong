@@ -161,7 +161,7 @@ function renderScreen(s: ReturnType<typeof usePopupStore.getState>): ReactNode {
           onAddPerson={s.addPerson}
           onRemovePerson={s.removePerson}
           onSetShare={s.setShare}
-          onSplitLineEqually={s.splitLineEqually}
+          onAssignLineEqually={s.assignLineEqually}
           onSplitAllEqually={s.splitAllEqually}
           onSharedModeChange={s.setSharedMode}
           onBack={s.backToSummary}

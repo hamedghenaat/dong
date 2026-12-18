@@ -100,7 +100,7 @@ interface PopupState {
   addPerson: (name: string) => void;
   removePerson: (id: string) => void;
   setShare: (lineId: string, personId: string, qty: number) => void;
-  splitLineEqually: (lineId: string) => void;
+  assignLineEqually: (lineId: string, personIds: string[]) => void;
   splitAllEqually: () => void;
   setSharedMode: (mode: SharedAllocationMode) => void;
 }
@@ -418,16 +418,13 @@ export const usePopupStore = create<PopupState>((set, get) => ({
     set((s) => ({ lineSplits, splitResult: recompute({ ...s, lineSplits }) }));
   },
 
-  splitLineEqually(lineId) {
+  assignLineEqually(lineId, personIds) {
     const { people, computed } = get();
     const line = computed?.lines.find((l) => l.lineId === lineId);
-    if (!line || people.length === 0) return;
-    const equal = buildEqualLineSplit(
-      lineId,
-      people.map((p) => p.id),
-      line.count,
-    );
-    const lineSplits = [...get().lineSplits.filter((ls) => ls.lineId !== lineId), equal];
+    const recipients = people.filter((person) => personIds.includes(person.id)).map((p) => p.id);
+    if (!line) return;
+    const lineSplits = get().lineSplits.filter((split) => split.lineId !== lineId);
+    if (recipients.length > 0) lineSplits.push(buildEqualLineSplit(lineId, recipients, line.count));
     set((s) => ({ lineSplits, splitResult: recompute({ ...s, lineSplits }) }));
   },
 
@@ -459,11 +456,11 @@ function upsertShare(
     line = { lineId, shares: [] };
     next.push(line);
   }
-  const share = line.shares.find((sh) => sh.personId === personId);
+  const index = line.shares.findIndex((share) => share.personId === personId);
   if (qty <= 0) {
-    line.shares = line.shares.filter((sh) => sh.personId !== personId);
-  } else if (share) {
-    share.qty = qty;
+    if (index !== -1) line.shares.splice(index, 1);
+  } else if (index !== -1) {
+    line.shares[index] = { personId, qty };
   } else {
     line.shares.push({ personId, qty });
   }
