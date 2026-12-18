@@ -8,7 +8,7 @@ const links = [
   [fa.about.website, "hamedghenaat.com", "https://hamedghenaat.com/"],
   [fa.about.email, email, "mailto:" + email],
   [fa.about.linkedin, "hamedghenaat", "https://www.linkedin.com/in/hamedghenaat/"],
-  [fa.about.repository, "hamedghenaat/dangi-dong", "https://github.com/hamedghenaat/dangi-dong"],
+  [fa.about.repository, "hamedghenaat/dong", "https://github.com/hamedghenaat/dong"],
 ] as const;
 
 export function WithAbout({
