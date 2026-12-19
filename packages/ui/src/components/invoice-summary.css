@@ -11,7 +11,7 @@
 }
 
 .sd-invoice .sd-invoice-heading {
-  margin-block-end: 12px;
+  margin-block-end: 8px;
 }
 
 .sd-invoice .sd-invoice-heading h2 {
@@ -64,8 +64,16 @@
 }
 
 .sd-invoice .sd-invoice-primary {
-  width: 100%;
-  min-block-size: 42px;
+  display: inline-flex;
+  width: auto;
+  min-block-size: 36px;
+  margin-block-start: 12px;
+  background: var(--sd-accent);
+  color: var(--sd-accent-ink);
+}
+
+.sd-invoice .sd-invoice-primary:hover:not(:disabled) {
+  background: var(--sd-accent-hover);
 }
 
 .sd-invoice .sd-invoice-back,
@@ -98,7 +106,7 @@
 }
 
 .sd-invoice .sd-invoice-items {
-  margin-block-start: 16px;
+  margin-block-start: 10px;
 }
 
 .sd-invoice .sd-invoice-items h3 {

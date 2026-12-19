@@ -87,12 +87,7 @@ function InvoiceNotes({ computed }: { computed: ComputedInvoice }) {
   if (status.kind === "estimated") {
     return <p className="sd-note warn sd-invoice-note">{fa.summary.approximateNote}</p>;
   }
-  return (
-    <p className="sd-invoice-confirmed">
-      <Icon name="check" size={16} />
-      {fa.summary.reconciledOk}
-    </p>
-  );
+  return null;
 }
 
 export function InvoiceSummary({
@@ -118,25 +113,20 @@ export function InvoiceSummary({
       )}
 
       <main className="sd-invoice-paper">
-        <div className="sd-invoice-heading">
-          <h2>{fa.summary.title}</h2>
-          {computed.vendor.name && <bdi>{computed.vendor.name}</bdi>}
-        </div>
+        {computed.vendor.name && (
+          <div className="sd-invoice-heading">
+            <h2>{computed.vendor.name}</h2>
+          </div>
+        )}
 
         <div className="sd-invoice-payable">
           <span>{fa.summary.payableTotal}</span>
           <Amount value={computed.payableTotal} className="sd-invoice-total" />
         </div>
-        <button type="button" className="sd-btn sd-invoice-primary" onClick={onStartSplit}>
-          <Icon name="split" size={18} />
-          {fa.split.startSplit}
-        </button>
-
         <InvoiceNotes computed={computed} />
 
         {computed.lines.length > 0 && (
           <section className="sd-invoice-items">
-            <h3>{fa.summary.orderItems}</h3>
             {computed.lines.map((line) => (
               <LineRow key={line.lineId} line={line} />
             ))}
@@ -157,6 +147,11 @@ export function InvoiceSummary({
             </dl>
           </details>
         )}
+
+        <button type="button" className="sd-btn sd-invoice-primary" onClick={onStartSplit}>
+          <Icon name="split" size={18} />
+          {fa.split.startSplit}
+        </button>
       </main>
 
       {onShowReorders && (
