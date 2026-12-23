@@ -9,7 +9,7 @@ const manifest = JSON.parse(unzip("-p", "dong.zip", "manifest.json"));
 const pkg = JSON.parse(readFileSync("apps/extension/package.json", "utf8"));
 assert.equal(manifest.version, pkg.version);
 assert.equal(manifest.manifest_version, 3);
-assert.equal(manifest.name, "Dong");
+assert.equal(manifest.name, "Dong (دنگ) — تقسیم صورتحساب اسنپ‌فود");
 for (const path of [
   manifest.background.service_worker,
   manifest.action.default_popup,
@@ -22,4 +22,4 @@ for (const path of [
   assert(files.has(path), `Missing extension file: ${path}`);
 }
 assert(![...files].some((file) => file.endsWith(".map")), "Unexpected source maps");
-console.log(`Verified Dong ${manifest.version} in dong.zip`);
+console.log(`Verified ${manifest.name} ${manifest.version} in dong.zip`);

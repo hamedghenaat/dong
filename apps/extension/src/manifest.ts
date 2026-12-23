@@ -18,7 +18,7 @@ import pkg from "../package.json";
  */
 export default defineManifest({
   manifest_version: 3,
-  name: "Dong",
+  name: "Dong (دنگ) — تقسیم صورتحساب اسنپ‌فود",
   description: "محاسبهٔ مبلغ نهایی هر آیتم و تقسیم صورتحساب در اسنپ‌فود.",
   version: pkg.version,
   icons: {
@@ -28,7 +28,7 @@ export default defineManifest({
     "128": "src/assets/icon-128.png",
   },
   action: {
-    default_title: "Dong",
+    default_title: "Dong (دنگ) — تقسیم صورتحساب اسنپ‌فود",
     default_popup: "src/popup/index.html",
     default_icon: {
       "16": "src/assets/icon-16.png",
