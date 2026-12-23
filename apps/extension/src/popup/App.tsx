@@ -164,6 +164,8 @@ function renderScreen(s: ReturnType<typeof usePopupStore.getState>): ReactNode {
           onAssignLineEqually={s.assignLineEqually}
           onSplitAllEqually={s.splitAllEqually}
           onSharedModeChange={s.setSharedMode}
+          cardNumber={s.cardNumber}
+          onCardNumberChange={s.setCardNumber}
           onBack={s.backToSummary}
         />
       ) : (

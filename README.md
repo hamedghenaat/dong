@@ -77,8 +77,8 @@ The icon generator uses a local Chrome, Brave or Chromium installation. Set `ICO
 ## Privacy
 
 See [PRIVACY.md](./PRIVACY.md). Short version: all processing is on-device, tokens are
-never persisted, and only non-sensitive data (preferences, people names, saved splits)
-is stored locally via `chrome.storage.local`.
+never persisted, and only data you choose to keep locally (preferences, people names,
+optional card number and saved splits) is stored via `chrome.storage.local`.
 
 ## Publishing
 

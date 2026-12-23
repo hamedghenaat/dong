@@ -1,7 +1,7 @@
 /**
- * Local-only persistence services. These touch ONLY non-sensitive data:
- * saved people, user preferences, and saved split sessions. Tokens and raw
- * provider payloads are never written here.
+ * Local-only persistence services. These touch user-provided local data such as
+ * saved people, preferences and split sessions. Tokens and raw provider payloads
+ * are never written here.
  */
 
 import type { Person, SharedAllocationMode, LineSplit } from "@snappdong/core-domain";
@@ -18,10 +18,13 @@ const KEYS = {
 export interface Preferences {
   /** Default allocation mode for shared VAT-free charges. */
   sharedMode: SharedAllocationMode;
+  /** Optional card number included in locally generated share messages. */
+  cardNumber: string;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   sharedMode: "equal",
+  cardNumber: "",
 };
 
 export interface SavedSplitSession {

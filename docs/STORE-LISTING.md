@@ -16,7 +16,9 @@ The version comes from `apps/extension/package.json`. Use a higher version for e
 
 - **Icons**: 16 / 32 / 48 / 128 px, generated from the popup’s watermelon logo.
 - **Screenshots**: at least one 1280×800 (or 640×400) PNG/JPEG — e.g. the per-item
-  invoice and the split view.
+  invoice and the split view. `docs/dong-sharing-flow.png` presents the person-first
+  assignment flow and the share-ready settlement view, including the optional local
+  card-number field.
 - **Optional**: 440×280 small promo tile.
 - A **privacy policy URL** — host the contents of `PRIVACY.md` on a public page.
 
@@ -40,7 +42,8 @@ Use the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstor
 - **Single purpose**: "Compute the final payable amount per item of a SnappFood
   basket/order and split it between people, entirely on-device."
 - **Permission justifications**:
-  - `storage` — save local-only preferences, people names, and split sessions.
+  - `storage` — save local-only preferences, people names, optional card number,
+    and split sessions.
   - `scripting` — inject the read-only content script into snappfood.ir after the
     user grants access.
   - `webRequest` — observe (read-only) the Authorization header of SnappFood's own

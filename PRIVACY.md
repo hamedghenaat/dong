@@ -24,9 +24,11 @@ calculations and bill splitting happen in your browser.
   your saved address choices from SnappFood. Dong keeps the choices in memory.
   If you apply filters, Dong sends the selected category, address identifier,
   and dates directly to SnappFood to retrieve matching orders.
-- **Names and preferences.** Dong stores the names you enter for bill splitting,
-  preferences such as theme and default split mode, and any saved splits on
-  your device using the browser's extension storage.
+- **Names, payment details and preferences.** Dong stores the names you enter for
+  bill splitting, an optional card number you choose to include in share messages,
+  preferences such as theme and default split mode, and any saved splits on your
+  device using the browser's extension storage. The card number is used only to
+  generate the local text or image you choose to share.
 
 The current invoice view and applied filters can also be kept in browser-session
 memory so you can reopen the popup where you left off. You can clear Dong's

@@ -14,6 +14,7 @@ import { SharePerson } from "./SharePerson.js";
 import { ShareSplit } from "./ShareSplit.js";
 import { Header } from "./StateScreens.js";
 import { getInvoiceStatus } from "./invoice-status.js";
+import { detectCardBrand, hasKnownCardBrand } from "./card-brand.js";
 import "./split-editor.css";
 
 export interface SplitEditorProps {
@@ -28,6 +29,8 @@ export interface SplitEditorProps {
   onAssignLineEqually: (lineId: string, personIds: string[]) => void;
   onSplitAllEqually: () => void;
   onSharedModeChange: (mode: SharedAllocationMode) => void;
+  cardNumber: string;
+  onCardNumberChange: (cardNumber: string) => void;
   onBack: () => void;
 }
 
@@ -124,6 +127,12 @@ function PersonAssignment({
           const title = item.line.title ?? `${fa.summary.product} #${item.line.productId}`;
           const currentShare = item.shares.find((share) => share.personId === selectedPerson.id);
           const checked = Boolean(currentShare && currentShare.qty > 0);
+          const otherShares = item.shares.filter((share) => share.personId !== selectedPerson.id);
+          const lockedForPerson = !checked && otherShares.length > 0;
+          const assignedNames = otherShares
+            .map((share) => people.find((person) => person.id === share.personId)?.name)
+            .filter(Boolean)
+            .join("، ");
           const sharing = sharingLineId === item.line.lineId;
           const others = people.filter((person) => person.id !== selectedPerson.id);
           return (
@@ -132,6 +141,8 @@ function PersonAssignment({
                 <input
                   type="checkbox"
                   checked={checked}
+                  disabled={lockedForPerson}
+                  aria-describedby={lockedForPerson ? `${item.line.lineId}-assigned` : undefined}
                   onChange={() => {
                     if (checked) onSetShare(item.line.lineId, selectedPerson.id, 0);
                     else onAssignLineEqually(item.line.lineId, [selectedPerson.id]);
@@ -143,6 +154,13 @@ function PersonAssignment({
                     {formatQty(item.line.count)} {fa.summary.quantityUnit} ·{" "}
                     {formatToman(item.line.payable)}
                   </small>
+                  {lockedForPerson && (
+                    <em id={`${item.line.lineId}-assigned`} className="sd-person-item-locked">
+                      {otherShares.length > 1
+                        ? fa.split.assignedToPeople(assignedNames)
+                        : fa.split.assignedTo(assignedNames)}
+                    </em>
+                  )}
                 </span>
               </label>
               {checked && (
@@ -211,6 +229,7 @@ function SplitTotals({
   result,
   invoiceStatus,
   hasRemainingItems,
+  cardNumber,
 }: {
   computed: ComputedInvoice;
   lineSplits: LineSplit[];
@@ -218,6 +237,7 @@ function SplitTotals({
   result: SplitResult;
   invoiceStatus: ReturnType<typeof getInvoiceStatus>["kind"];
   hasRemainingItems: boolean;
+  cardNumber: string;
 }) {
   const [shareId, setShareId] = useState<string>();
   const sharePanelId = useId();
@@ -258,6 +278,7 @@ function SplitTotals({
               lineSplits={lineSplits}
               people={people}
               result={result}
+              cardNumber={cardNumber}
             />
           )}
           <ul className="sd-split-people">
@@ -284,7 +305,14 @@ function SplitTotals({
                     </button>
                   )}
                   {shareOpen && (
-                    <SharePerson id={sharePanelId} person={person} invoiceStatus={invoiceStatus} />
+                    <SharePerson
+                      id={sharePanelId}
+                      person={person}
+                      computed={computed}
+                      lineSplits={lineSplits}
+                      invoiceStatus={invoiceStatus}
+                      cardNumber={cardNumber}
+                    />
                   )}
                 </li>
               );
@@ -332,7 +360,7 @@ function SplitTotals({
 }
 
 export function SplitEditor(props: SplitEditorProps) {
-  const { computed, people, lineSplits, sharedMode, result } = props;
+  const { computed, people, lineSplits, sharedMode, result, cardNumber } = props;
   const [name, setName] = useState("");
   const [view, setView] = useState<"items" | "totals">();
   const [peopleOpen, setPeopleOpen] = useState<boolean>();
@@ -460,6 +488,46 @@ export function SplitEditor(props: SplitEditorProps) {
               />
             ) : (
               <>
+                <section className="sd-card-number" aria-labelledby="sd-card-number-title">
+                  {(() => {
+                    const cardBrand = detectCardBrand(cardNumber);
+                    const knownBrand = hasKnownCardBrand(cardNumber);
+                    return (
+                      <div
+                        className="sd-card-number-brand"
+                        style={{
+                          color: cardBrand.ink,
+                          backgroundColor: cardBrand.surface,
+                          borderColor: cardBrand.accent,
+                        }}
+                      >
+                        <span>{cardNumber ? cardBrand.name : fa.split.cardNumber}</span>
+                        <small>
+                          {knownBrand ? fa.split.bankDetected(cardBrand.name) : fa.split.bankUnknown}
+                        </small>
+                      </div>
+                    );
+                  })()}
+                  <div className="sd-card-number-heading">
+                    <div>
+                      <strong id="sd-card-number-title">{fa.split.cardNumber}</strong>
+                      <small>{fa.split.cardNumberHint}</small>
+                    </div>
+                    <Icon name="shield" size={17} />
+                  </div>
+                  <input
+                    className="sd-input sd-card-number-input"
+                    value={cardNumber}
+                    dir="ltr"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={19}
+                    aria-label={fa.split.cardNumber}
+                    placeholder={fa.split.cardNumberPlaceholder}
+                    onChange={(event) => props.onCardNumberChange(event.target.value)}
+                  />
+                  <p>{fa.split.cardNumberSaved}</p>
+                </section>
                 <SplitTotals
                   computed={computed}
                   lineSplits={lineSplits}
@@ -467,6 +535,7 @@ export function SplitEditor(props: SplitEditorProps) {
                   result={result}
                   invoiceStatus={getInvoiceStatus(computed).kind}
                   hasRemainingItems={unfinished.length > 0}
+                  cardNumber={cardNumber}
                 />
                 {computed.sharedTotal !== 0 && (
                   <details className="sd-split-breakdown sd-split-fees">

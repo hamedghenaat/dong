@@ -68,6 +68,7 @@ interface PopupState {
   people: Person[];
   lineSplits: LineSplit[];
   sharedMode: SharedAllocationMode;
+  cardNumber: string;
   splitResult?: SplitResult;
   /** When viewing a picked order, the list status to return to (reorder/pending). */
   summaryReturn?: PopupStatus;
@@ -103,6 +104,7 @@ interface PopupState {
   assignLineEqually: (lineId: string, personIds: string[]) => void;
   splitAllEqually: () => void;
   setSharedMode: (mode: SharedAllocationMode) => void;
+  setCardNumber: (cardNumber: string) => void;
 }
 
 function recompute(
@@ -122,6 +124,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
   people: [],
   lineSplits: [],
   sharedMode: "equal",
+  cardNumber: "",
   pendingOrders: [],
   reorders: [],
   filters: {},
@@ -193,6 +196,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
           // A silent refresh keeps the user's current split; a full load resets it.
           lineSplits: silent ? get().lineSplits : [],
           sharedMode: silent ? get().sharedMode : prefs.sharedMode,
+          cardNumber: silent ? get().cardNumber : prefs.cardNumber,
           summaryReturn: undefined,
         };
         set({ ...base, splitResult: recompute(base) });
@@ -353,6 +357,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
       people,
       lineSplits: [],
       sharedMode: prefs.sharedMode,
+      cardNumber: prefs.cardNumber,
       summaryReturn: "reorder-list" as const,
     };
     set({ ...base, splitResult: recompute(base) });
@@ -371,6 +376,7 @@ export const usePopupStore = create<PopupState>((set, get) => ({
       people,
       lineSplits: [],
       sharedMode: prefs.sharedMode,
+      cardNumber: prefs.cardNumber,
       summaryReturn: "pending-list" as const,
     };
     set({ ...base, splitResult: recompute(base) });
@@ -439,6 +445,15 @@ export const usePopupStore = create<PopupState>((set, get) => ({
   setSharedMode(mode) {
     set((s) => ({ sharedMode: mode, splitResult: recompute({ ...s, sharedMode: mode }) }));
   },
+
+  setCardNumber(cardNumber) {
+    const digits = cardNumber.replace(/[^0-9۰-۹]/g, "").slice(0, 16);
+    const normalized = digits.match(/.{1,4}/g)?.join(" ") ?? "";
+    localData
+      .savePreferences({ sharedMode: get().sharedMode, cardNumber: normalized })
+      .catch(() => undefined);
+    set({ cardNumber: normalized });
+  },
 }));
 
 // Persist the current view so reopening the popup lands where the user left off.
@@ -493,6 +508,7 @@ function scheduleSave(s: PopupState): void {
       people: s.people,
       lineSplits: s.lineSplits,
       sharedMode: s.sharedMode,
+      cardNumber: s.cardNumber,
       summaryReturn: s.summaryReturn,
       reorders: s.reorders,
       filters: s.filters,
@@ -520,6 +536,7 @@ async function restoreView(url: string): Promise<Partial<PopupState> | null> {
   const people = (saved.people as Person[]) ?? [];
   const lineSplits = (saved.lineSplits as LineSplit[]) ?? [];
   const sharedMode = (saved.sharedMode as SharedAllocationMode) ?? "equal";
+  const cardNumber = (saved.cardNumber as string) ?? "";
   const computed = saved.computed as ComputedInvoice | undefined;
   return {
     status: saved.status as PopupStatus,
@@ -529,6 +546,7 @@ async function restoreView(url: string): Promise<Partial<PopupState> | null> {
     people,
     lineSplits,
     sharedMode,
+    cardNumber,
     summaryReturn: saved.summaryReturn as PopupStatus | undefined,
     filters: (saved.filters as HistoryFilters) ?? {},
     reorders: (saved.reorders as ReorderEntry[]) ?? [],

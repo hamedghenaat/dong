@@ -187,6 +187,21 @@
   font-size: 12px;
 }
 
+.sd-split-editor .sd-person-item-locked {
+  color: var(--sd-muted);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.sd-split-editor .sd-person-item:has(input:disabled) {
+  opacity: 0.62;
+  background: var(--sd-page);
+}
+
+.sd-split-editor .sd-person-item:has(input:disabled) .sd-person-item-select {
+  cursor: not-allowed;
+}
+
 .sd-split-editor .sd-person-item > .sd-btn {
   justify-self: start;
   width: auto;
@@ -210,6 +225,69 @@
 
 .sd-split-editor .sd-split-manage .sd-split-hint {
   margin-block: 4px 8px;
+}
+
+/* A compact settlement strip keeps payment details discoverable without
+   turning the assignment view into a stack of large cards. */
+.sd-split-editor .sd-card-number {
+  display: grid;
+  gap: 7px;
+  margin-block: 12px 10px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--sd-accent);
+  background: color-mix(in srgb, var(--sd-accent) 7%, var(--sd-bg));
+}
+
+.sd-split-editor .sd-card-number-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sd-split-editor .sd-card-number-heading > div {
+  display: grid;
+  gap: 1px;
+}
+
+.sd-split-editor .sd-card-number-brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.sd-split-editor .sd-card-number-brand small {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.sd-split-editor .sd-card-number-heading strong {
+  font-size: 13px;
+}
+
+.sd-split-editor .sd-card-number-heading small,
+.sd-split-editor .sd-card-number > p {
+  margin: 0;
+  color: var(--sd-muted);
+  font-size: 11px;
+}
+
+.sd-split-editor .sd-card-number-heading svg {
+  flex: none;
+  color: var(--sd-accent);
+}
+
+.sd-split-editor .sd-card-number-input {
+  min-height: 38px;
+  letter-spacing: 0.06em;
+  text-align: left;
 }
 
 .sd-split-editor .sd-split-views {
@@ -360,17 +438,68 @@
   display: none;
 }
 
+.sd-split-editor .sd-share-mode-switch {
+  display: inline-flex;
+  align-self: start;
+  padding: 3px;
+  border: 1px solid var(--sd-border);
+  border-radius: 999px;
+  background: var(--sd-bg);
+}
+
+.sd-split-editor .sd-share-mode-switch button {
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sd-muted);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.sd-split-editor .sd-share-mode-switch button[aria-pressed="true"] {
+  background: var(--sd-good);
+  color: var(--sd-bg);
+  font-weight: 750;
+}
+
+.sd-split-editor .sd-share-mode-hint {
+  margin: -4px 0 0;
+  color: var(--sd-muted);
+  font-size: 11px;
+}
+
 .sd-split-editor .sd-split-save {
   display: grid;
   gap: 8px;
   margin-block: 4px 12px;
   padding: 10px;
-  border: 1px solid var(--sd-border);
+  border: 1px solid color-mix(in srgb, var(--sd-accent) 38%, var(--sd-border));
+  border-inline-start: 3px solid var(--sd-accent);
   border-radius: 8px;
   background: var(--sd-page);
 }
 
 .sd-split-editor .sd-split-save-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sd-split-editor .sd-split-save-heading::before {
+  content: "🍉";
+  order: 2;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.sd-split-editor .sd-split-save-heading > * {
+  min-width: 0;
+}
+
+.sd-split-editor .sd-split-save-heading > strong {
   display: grid;
   gap: 2px;
 }
