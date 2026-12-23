@@ -381,6 +381,21 @@ describe("parsePendingOrder", () => {
 });
 
 describe("adaptOrderDetail (getOrderDetailData)", () => {
+  it("combines the human product title with its variant when both are present", () => {
+    const result = adaptOrderDetail({
+      ...orderDetailSample,
+      products: [
+        {
+          ...orderDetailSample.products[0],
+          productTitle: "مرغ ۲ تکه سوخاری",
+          title: "نرمال",
+        },
+      ],
+    });
+    if (result.kind !== "snapshot") throw new Error("expected snapshot");
+    expect(result.snapshot.lines[0]!.title).toBe("مرغ ۲ تکه سوخاری - نرمال");
+  });
+
   it("computes per-item final payable and reconciles to the order total", () => {
     const result = adaptOrderDetail(orderDetailSample);
     if (result.kind !== "snapshot") throw new Error("expected snapshot");

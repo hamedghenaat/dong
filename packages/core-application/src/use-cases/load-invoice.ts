@@ -88,6 +88,15 @@ export async function loadInvoice(
   const local = await readLocalBasket(provider, deps, code);
   const checkout = provider.isBasketPage?.(pageUrl);
   const vendorId = code ? (local?.vendorId ?? ctx?.vendorMap?.[code]) : undefined;
+  const orderPage = isOrderPage(pageUrl);
+  const pendingBeforeBasket =
+    orderPage && ctx && token ? await loadPendingOrders(provider, deps, ctx, token) : undefined;
+  if (pendingBeforeBasket?.entries.length === 1) {
+    return ready("pending", pendingBeforeBasket.entries[0]!.snapshot);
+  }
+  if (pendingBeforeBasket?.entries.length && pendingBeforeBasket.entries.length > 1) {
+    return { status: "multiple-pending", orders: pendingBeforeBasket.entries };
+  }
   const estimate = () => {
     if (!local?.products.length || !provider.adaptLocalBasket) return null;
     const result = provider.adaptLocalBasket(local, ctx?.vendorInfo?.[local.vendorCode]);
@@ -128,7 +137,7 @@ export async function loadInvoice(
 
   // 4. Pending (paid, in-progress) orders -> fetch each one's full detail. One
   //    active order shows directly; several show a picker.
-  const pending = await loadPendingOrders(provider, deps, ctx, token);
+  const pending = pendingBeforeBasket ?? (await loadPendingOrders(provider, deps, ctx, token));
   if (pending.entries.length === 1) return ready("pending", pending.entries[0]!.snapshot);
   if (pending.entries.length > 1) return { status: "multiple-pending", orders: pending.entries };
   if (pending.gotData) {
@@ -226,4 +235,8 @@ function withLocalTitles(snapshot: InvoiceSnapshot, local: LocalBasket | null): 
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+function isOrderPage(pageUrl: string): boolean {
+  return /\/orders?(?:\/|$)/i.test(pageUrl);
 }

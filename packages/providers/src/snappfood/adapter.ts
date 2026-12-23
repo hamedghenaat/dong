@@ -41,6 +41,13 @@ import {
 
 const FALLBACK_VENDOR_NAME = "فروشنده";
 
+function productTitle(product: { productTitle?: string; title?: string }): string | undefined {
+  const main = product.productTitle?.trim();
+  const variant = product.title?.trim();
+  if (main && variant && !variant.startsWith(main)) return `${main} - ${variant}`;
+  return main || variant || undefined;
+}
+
 // --- Basket -------------------------------------------------------------
 
 /** The basket object, whether SnappFood wrapped it in `data.basket` or sent it flat. */
@@ -81,6 +88,7 @@ export function adaptBasket(raw: unknown): AdaptResult {
       (p.toppings ?? []).reduce((acc, t) => acc + (t.price === undefined ? t.count : 0), 0),
     );
     lines = products.map((p, i) => {
+      const title = productTitle(p);
       const toppings = p.toppings ?? [];
       let gross = p.count * p.price;
       // GET reports the product discount per unit, including on hunt baskets.
@@ -93,7 +101,7 @@ export function adaptBasket(raw: unknown): AdaptResult {
       return {
         id: `sf-basket-${p.id}-${i}`,
         productId: p.id,
-        ...(p.title ? { title: p.title } : {}),
+        ...(title ? { title } : {}),
         count: p.count,
         grossLineTotal: gross,
         itemDiscount: discount,
@@ -103,7 +111,7 @@ export function adaptBasket(raw: unknown): AdaptResult {
         taxable: p.vat === undefined || vatPercent > 0,
         groupingKey: makeGroupingKey({
           productId: p.id,
-          ...(p.title ? { title: p.title } : {}),
+          ...(title ? { title } : {}),
           toppings: toppings.map((t) => ({ id: t.id, count: t.count })),
           isSpecial: p.isSpecial ?? false,
           dealProjectCode: p.dealProjectCode ?? null,
@@ -221,6 +229,7 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
   const useAggregateDiscount = order.subTotalDiscount !== undefined;
 
   const lines: InvoiceLine[] = roots.map((root, i) => {
+    const title = productTitle(root);
     const rootKey = String(root.orderProductId ?? root.id);
     const toppings = root.usedToppings ?? [];
     const addons = attachedByRoot.get(rootKey) ?? [];
@@ -240,7 +249,7 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
     return {
       id: `sf-${source}-${rootKey}-${i}`,
       productId: root.id,
-      ...(root.title ? { title: root.title } : {}),
+      ...(title ? { title } : {}),
       count: root.count,
       grossLineTotal: gross,
       ...(useAggregateDiscount ? {} : { itemDiscount: discount }),
@@ -248,7 +257,7 @@ function adaptOrder(order: ReorderOrder, source: InvoiceSource): InvoiceSnapshot
       taxable: vatPercent > 0,
       groupingKey: makeGroupingKey({
         productId: root.id,
-        ...(root.title ? { title: root.title } : {}),
+        ...(title ? { title } : {}),
         toppings: [...toppings, ...addons].map((t) => ({ id: t.id, count: t.count })),
         unitPrice: root.price,
       }),
@@ -449,6 +458,7 @@ export function adaptOrderDetail(raw: unknown): AdaptResult {
   const prices = detail.prices;
 
   const lines: InvoiceLine[] = products.map((p, i) => {
+    const title = productTitle(p);
     const toppings = p.toppings ?? [];
     let gross = p.quantity * p.price;
     let discount = p.productDiscount ?? 0;
@@ -459,7 +469,7 @@ export function adaptOrderDetail(raw: unknown): AdaptResult {
     return {
       id: `sf-pending-${p.productVariationId}-${i}`,
       productId: p.productVariationId,
-      ...(p.title ? { title: p.title } : {}),
+      ...(title ? { title } : {}),
       count: p.quantity,
       grossLineTotal: gross,
       itemDiscount: discount,
@@ -467,7 +477,7 @@ export function adaptOrderDetail(raw: unknown): AdaptResult {
       taxable: true,
       groupingKey: makeGroupingKey({
         productId: p.productVariationId,
-        ...(p.title ? { title: p.title } : {}),
+        ...(title ? { title } : {}),
         toppings: toppings.map((t) => ({ id: t.productVariationId ?? 0, count: t.quantity })),
         unitPrice: p.price,
       }),
