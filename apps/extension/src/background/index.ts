@@ -33,6 +33,7 @@ import type {
   LocalStorageResponse,
   ExtrasResponse,
   SessionExtras,
+  UpdateResponse,
 } from "@snappdong/platform";
 import { getTargetTab, getTargetTabId, SNAPPFOOD_ORIGIN } from "@snappdong/platform";
 import { snappfoodProvider, type RequestSpec, type SessionContext } from "@snappdong/providers";
@@ -49,6 +50,10 @@ const EXTENSION_ORIGIN = chrome.runtime.getURL("").replace(/\/$/, "");
 const REFRESH_DEBOUNCE_MS = 1500;
 /** Pending debounced refresh per tab. */
 const refreshTimers = new Map<number, ReturnType<typeof setTimeout>>();
+const UPDATE_METADATA_URL = "https://raw.githubusercontent.com/hamedghenaat/dong/main/package.json";
+const UPDATE_REPOSITORY_URL = "https://github.com/hamedghenaat/dong";
+const UPDATE_CACHE_MS = 24 * 60 * 60 * 1000;
+let updateCache: { checkedAt: number; response: UpdateResponse } | undefined;
 
 // --- Top-level listener setup (MV3 requires synchronous registration) ----
 // A native permission prompt can destroy the popup. Keep the one-time refresh
@@ -199,10 +204,54 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
         .then(() => sendResponse({ ok: true }));
       return true; // async response
 
+    case "CHECK_FOR_UPDATE":
+      if (!isExtensionPage(sender)) return false;
+      checkForUpdate()
+        .then((response) => sendResponse(response))
+        .catch(() =>
+          sendResponse({
+            currentVersion: chrome.runtime.getManifest().version,
+            updateAvailable: false,
+            repositoryUrl: UPDATE_REPOSITORY_URL,
+            error: "update-check-failed",
+          } satisfies UpdateResponse),
+        );
+      return true;
+
     default:
       return false;
   }
 });
+
+async function checkForUpdate(): Promise<UpdateResponse> {
+  const currentVersion = chrome.runtime.getManifest().version;
+  if (updateCache && Date.now() - updateCache.checkedAt < UPDATE_CACHE_MS) {
+    return { ...updateCache.response, currentVersion };
+  }
+  const response = await fetch(UPDATE_METADATA_URL, { cache: "no-store" });
+  if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+  const metadata = (await response.json()) as { version?: unknown };
+  const latestVersion = typeof metadata.version === "string" ? metadata.version : undefined;
+  const result: UpdateResponse = {
+    currentVersion,
+    ...(latestVersion ? { latestVersion } : {}),
+    updateAvailable: latestVersion ? compareVersions(latestVersion, currentVersion) > 0 : false,
+    repositoryUrl: UPDATE_REPOSITORY_URL,
+  };
+  updateCache = { checkedAt: Date.now(), response: result };
+  return result;
+}
+
+function compareVersions(left: string, right: string): number {
+  const parse = (value: string) => value.split(".").map((part) => Number.parseInt(part, 10) || 0);
+  const a = parse(left);
+  const b = parse(right);
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
 
 async function executeRequest(spec: RequestSpec): Promise<unknown> {
   assertAllowedRequest(spec);

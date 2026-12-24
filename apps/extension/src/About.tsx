@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fa, Header, HeaderAction, Icon, toFarsiDigits } from "@snappdong/ui";
+import type { UpdateResponse } from "@snappdong/platform";
 import { ThemePicker } from "./ThemePicker.js";
 import "./about.css";
 
@@ -21,6 +22,7 @@ export function WithAbout({
   settings?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [update, setUpdate] = useState<UpdateResponse>();
   const trigger = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const scroll = useRef<number | null>(null);
@@ -34,6 +36,22 @@ export function WithAbout({
       window.scrollTo(0, scroll.current);
       scroll.current = null;
     }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void chrome.runtime
+      .sendMessage({ type: "CHECK_FOR_UPDATE" })
+      .then((response: UpdateResponse) => {
+        if (active) setUpdate(response);
+      })
+      .catch(() => {
+        if (active) setUpdate(undefined);
+      });
+    return () => {
+      active = false;
+    };
   }, [open]);
 
   const actions = (
@@ -112,6 +130,16 @@ export function WithAbout({
               {fa.about.version}{" "}
               <bdi dir="ltr">{toFarsiDigits(chrome.runtime.getManifest().version)}</bdi>
             </p>
+            {update?.updateAvailable && update.latestVersion && (
+              <aside className="dong-about-update" role="status">
+                <strong>{fa.about.updateAvailable}</strong>
+                <span>{fa.about.updateAvailableDetail(toFarsiDigits(update.latestVersion))}</span>
+                <a href={update.repositoryUrl} target="_blank" rel="noopener noreferrer">
+                  {fa.about.updateAction}
+                  <Icon name="popout" size={14} />
+                </a>
+              </aside>
+            )}
           </main>
         </div>
       )}

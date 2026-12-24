@@ -43,6 +43,7 @@ export default defineManifest({
     type: "module",
   },
   permissions: ["storage", "scripting", "activeTab", "webRequest"],
+  host_permissions: ["https://raw.githubusercontent.com/hamedghenaat/dong/*"],
   optional_host_permissions: ["https://snappfood.ir/*"],
   content_scripts: [
     {

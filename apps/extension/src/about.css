@@ -62,3 +62,28 @@
   text-align: center;
   font-size: 12px;
 }
+.dong-about-update {
+  display: grid;
+  gap: 3px;
+  padding: 12px;
+  border: 1px solid var(--sd-accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sd-accent) 9%, var(--sd-bg));
+  color: var(--sd-fg);
+  font-size: 12px;
+}
+.dong-about-update strong {
+  color: var(--sd-accent);
+}
+.dong-about-update span {
+  color: var(--sd-muted);
+}
+.dong-about-update a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 4px;
+  font-weight: 700;
+  text-decoration: none;
+}

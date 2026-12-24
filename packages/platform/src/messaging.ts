@@ -40,6 +40,11 @@ export interface ClearCacheMessage {
   type: "CLEAR_CACHE";
 }
 
+/** extension page -> background: check the public repository version. */
+export interface CheckForUpdateMessage {
+  type: "CHECK_FOR_UPDATE";
+}
+
 /**
  * background/content -> popup: SnappFood data changed; re-load. Sent after the
  * worker sees a basket or pending call complete, and on a local-basket change.
@@ -65,6 +70,7 @@ export type RuntimeMessage =
   | GetSessionMessage
   | GetLocalStorageMessage
   | ClearCacheMessage
+  | CheckForUpdateMessage
   | PayloadUpdatedMessage
   | ReadSessionMessage
   | ReadLocalStorageMessage;
@@ -75,3 +81,10 @@ export type SessionResponse = { session: SessionContext | null };
 export type SessionExtras = Pick<SessionContext, "vendorId" | "vendorMap" | "vendorInfo">;
 export type ExtrasResponse = { extras: SessionExtras | null };
 export type LocalStorageResponse = { value: string | null };
+export interface UpdateResponse {
+  currentVersion: string;
+  latestVersion?: string;
+  updateAvailable: boolean;
+  repositoryUrl: string;
+  error?: string;
+}

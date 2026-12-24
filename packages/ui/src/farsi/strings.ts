@@ -15,6 +15,9 @@ export const fa = {
     linkedin: "لینکدین",
     repository: "گیت‌هاب",
     version: "نسخهٔ",
+    updateAvailable: "نسخهٔ جدید Dong آماده است.",
+    updateAvailableDetail: (version: string) => `نسخهٔ ${version} در گیت‌هاب منتشر شده است.`,
+    updateAction: "دیدن نسخهٔ جدید",
   },
   theme: {
     toggle: "حالت تاریک",
