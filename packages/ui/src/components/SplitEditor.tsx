@@ -503,7 +503,9 @@ export function SplitEditor(props: SplitEditorProps) {
                       >
                         <span>{cardNumber ? cardBrand.name : fa.split.cardNumber}</span>
                         <small>
-                          {knownBrand ? fa.split.bankDetected(cardBrand.name) : fa.split.bankUnknown}
+                          {knownBrand
+                            ? fa.split.bankDetected(cardBrand.name)
+                            : fa.split.bankUnknown}
                         </small>
                       </div>
                     );
