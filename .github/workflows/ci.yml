@@ -1,4 +1,4 @@
-name: Dong CI and Chrome Web Store
+name: Dong CI
 
 on:
   push:
@@ -38,34 +38,3 @@ jobs:
           path: dong.zip
           if-no-files-found: error
           compression-level: 0
-
-  publish:
-    name: Submit to Chrome Web Store
-    needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/prod'
-    environment: production
-    concurrency:
-      group: dong-chrome-web-store
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dong-extension
-      - run: node .github/scripts/check-zip.mjs
-      - name: Upload verified ZIP and submit for automatic publication after review
-        env:
-          CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
-          CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
-          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
-          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
-          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
-        run: node .github/scripts/publish.mjs

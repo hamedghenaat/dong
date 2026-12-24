@@ -1,0 +1,46 @@
+name: Dong Chrome Web Store
+
+on:
+  push:
+    branches: [prod]
+    paths-ignore:
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Submit to Chrome Web Store
+    environment: production
+    concurrency:
+      group: dong-chrome-web-store
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - name: Test release automation without credentials
+        run: node --test .github/scripts/publish.test.mjs
+      - run: npm run package
+      - name: Validate release ZIP
+        run: node .github/scripts/check-zip.mjs
+      - name: Upload verified ZIP and submit for automatic publication after review
+        env:
+          CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
+          CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+        run: node .github/scripts/publish.mjs
